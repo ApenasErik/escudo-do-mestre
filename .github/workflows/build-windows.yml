@@ -9,6 +9,7 @@ on:
   push:
     tags:
       - "v*"
+      - "jogador-v*"
 
 permissions:
   contents: read
@@ -36,16 +37,26 @@ jobs:
           --icon assets\escudo-do-mestre.ico
           --add-data "assets;assets"
           escudo_gurps.py
-      - name: Gerar instalador (Inno Setup)
+      - name: Compilar executável da edição Jogador
+        run: >
+          pyinstaller --noconfirm --onedir --windowed
+          --name "Escudo do Mestre — Jogador"
+          --icon assets\escudo-do-mestre.ico
+          --add-data "assets;assets"
+          escudo_jogador.py
+      - name: Gerar instaladores (Inno Setup)
         run: |
           choco install innosetup -y --no-progress
           & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" instalador.iss
+          & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" instalador-jogador.iss
       - name: Publicar artefato para assinatura
         id: upload
         uses: actions/upload-artifact@v4
         with:
           name: escudo-windows
-          path: instalador/Escudo-do-Mestre-*-Setup.exe
+          path: |
+            instalador/Escudo-do-Mestre-*-Setup.exe
+            instalador-jogador/Escudo-do-Mestre-Jogador-*-Setup.exe
           if-no-files-found: error
   sign:
     needs: build
