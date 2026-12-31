@@ -1,0 +1,13 @@
+__pycache__/
+*.pyc
+.venv*/
+dados/
+dados_exemplo/
+dist/
+build/
+instalador/*.exe
+*.apk
+*.idsig
+*.keystore
+capturas*/
+*-backup-*/
