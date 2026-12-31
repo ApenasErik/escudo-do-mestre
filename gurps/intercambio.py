@@ -78,15 +78,23 @@ def ler_documento(texto_ou_dict) -> list[PersonagemGURPS]:
         if not isinstance(lista, list) or not lista:
             raise ErroIntercambio("Pacote sem fichas.")
         return [_ficha_de(d) for d in lista]
+    # Mesa completa (envelope escudo-mesa): extrair as fichas do elenco,
+    # sem cena/combate/NPCs-modelo. Elenco vazio: valem as fichas modelo
+    # ligadas, para o arquivo nunca importar "nada" em silêncio.
+    if formato == FORMATO_MESA:
+        sessao, modelos, _previa, _bibliotecas = ler_mesa_completa(dados)
+        fichas = [r.ficha for r in sessao.escudo.personagens]
+        return fichas or [m.ficha for m in modelos]
     # Sessão v2/v3 ou biblioteca: extrair fichas sem tocar no restante.
     fichas = []
     escudo = dados.get("escudo") or {}
     for registro in escudo.get("personagens", []) if isinstance(escudo, dict) else []:
         if isinstance(registro, dict) and isinstance(registro.get("ficha"), dict):
             fichas.append(_ficha_de(registro["ficha"]))
-    for modelo in dados.get("modelos", []) if isinstance(dados.get("modelos"), list) else []:
-        if isinstance(modelo, dict) and isinstance(modelo.get("ficha"), dict):
-            fichas.append(_ficha_de(modelo["ficha"]))
+    if not fichas:
+        for modelo in dados.get("modelos", []) if isinstance(dados.get("modelos"), list) else []:
+            if isinstance(modelo, dict) and isinstance(modelo.get("ficha"), dict):
+                fichas.append(_ficha_de(modelo["ficha"]))
     if isinstance(dados.get("ficha"), dict):
         fichas.append(_ficha_de(dados["ficha"]))
     if fichas:
@@ -261,3 +269,30 @@ def ler_mesa_completa(texto_ou_dict):
         raise ErroIntercambio(
             f"Arquivo não reconhecido como mesa do Escudo do Mestre: {exc}") from None
     return sessao, modelos, previa_mesa(sessao, exportado_em), bibliotecas
+
+
+def ler_fichas_e_bibliotecas(texto_ou_dict):
+    """Importação da edição Jogador: fichas + bibliotecas ligadas à mesa.
+
+    Aceita ficha, pacote, sessão e mesa completa da versão completa.
+    Devolve ``(fichas, bibliotecas, descricao_origem)``: numa mesa, as
+    fichas são as do elenco (cena, combate e fichas modelo ficam de fora;
+    elenco vazio usa as fichas modelo) e as bibliotecas modulares ligadas
+    acompanham, para o catálogo continuar disponível no editor. Nos demais
+    formatos, bibliotecas vem vazia. Erro claro se não reconhecer.
+    """
+    if isinstance(texto_ou_dict, (str, bytes)):
+        try:
+            dados = json.loads(texto_ou_dict)
+        except (ValueError, UnicodeDecodeError):
+            raise ErroIntercambio("Arquivo corrompido: não é um JSON válido.") from None
+    else:
+        dados = texto_ou_dict
+    if isinstance(dados, dict) and dados.get("formato") == FORMATO_MESA:
+        sessao, modelos, previa, bibliotecas = ler_mesa_completa(dados)
+        fichas = [r.ficha for r in sessao.escudo.personagens] \
+            or [m.ficha for m in modelos]
+        if not fichas:
+            raise ErroIntercambio("A mesa não tem fichas para importar.")
+        return fichas, bibliotecas, f"mesa “{sessao.nome}”"
+    return ler_documento(dados), [], "arquivo de fichas"

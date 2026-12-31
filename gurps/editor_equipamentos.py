@@ -394,5 +394,5 @@ class PainelEquipamentos(Quadro, Componentes):
                 self._label(card,detalhe,1,color=MUTED,size=12)
                 self._botao(card,"Editar",editar,0,1)
                 self._botao(card,"Remover",lambda c=colecao,i=obj.id:self.remover(c,i),1,1)
-        if not row:self._label(self.lista,"Cadastre armas e proteções para usá-las no modo de combate.",0,color=MUTED)
+        if not row:self._label(self.lista,"Cadastre armas e proteções para vê-las nos ataques da ficha.",0,color=MUTED)
         self.atualizar_pericias()

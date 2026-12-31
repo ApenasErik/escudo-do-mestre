@@ -1,4 +1,11 @@
-"""Controlador desktop: sessões, hub, elenco e biblioteca; editor sobre a lista."""
+"""Controlador desktop das duas edições, sobre o mesmo código/regras.
+
+Completa (mestre): sessões, hub/cena/combate, elenco e biblioteca de
+inimigos. Jogador (``edicao="jogador"``, entrada ``escudo_jogador.py``):
+só fichas próprias, bibliotecas, testes 3d6 e sobre — as páginas e
+ações do mestre nem são construídas, e os dados ficam em pasta própria
+(ver ``gurps.jogador``). Editor, modelo e intercâmbio são os mesmos.
+"""
 from __future__ import annotations
 
 from datetime import datetime
@@ -15,46 +22,80 @@ from .armazenamento import RepositorioSessoes, ErroArquivo
 from .modelo import PersonagemGURPS, texto, inteiro
 from .sessoes import BibliotecaInimigos, Sessao, EQUIPES, ESTADOS, copiar_ficha
 from .widgets import ACENTO, BORDA, FUNDO, MUTED, OURO, PAINEL, TEXTO, VERMELHO, Componentes
-from .dialogos import ConsultaFicha, DialogoDescricao, DialogoPontosIniciais
+from .dialogos import (ConsultaFicha, DialogoDescricao, DialogoPontosIniciais,
+                      DialogoSelecaoFichas)
 from .editor import EditorFicha
 from .hub import CartaoPersonagem, RoladorSessao
 from .widgets import CaixaSelecao, Quadro, RolagemEstavel, Rotulo
 from .painel_ataque import PainelAtaque
-from .caminhos import pasta_dados_padrao
+from .caminhos import pasta_dados_jogador_padrao, pasta_dados_padrao
+from .jogador import ColecaoJogador, RepositorioJogador
 from . import intercambio
 from .bibliotecas import BibliotecaCampanha, ler_biblioteca
 from .bibliotecas_ui import DialogoBiblioteca, GerenciadorEntradas
-from .marca import VERSAO_APP, aplicar_icone
+from .marca import NOME_JOGADOR, VERSAO_APP, VERSAO_JOGADOR, aplicar_icone
 import json as _json
 
 
 class EscudoMestreApp(ctk.CTk, Apresentacao):
-    def __init__(self, raiz=None):
+    # Fichas/histórico da edição Jogador (coleção vazia na completa).
+    @property
+    def fichas(self):
+        return self.colecao_jogador.fichas
+
+    @fichas.setter
+    def fichas(self, valor):
+        self.colecao_jogador.fichas = list(valor)
+
+    @property
+    def historico_testes(self):
+        return self.colecao_jogador.historico_testes
+
+    def __init__(self, raiz=None, edicao="completa"):
+        if edicao not in ("completa", "jogador"):
+            raise ValueError(f"Edição desconhecida: {edicao!r}")
+        self.edicao = edicao
+        self.jogador = edicao == "jogador"
+        self.colecao_jogador = ColecaoJogador()
         ctk.set_appearance_mode("dark")
         ctk.set_default_color_theme("dark-blue")
         super().__init__()
-        self.title(f"Escudo do Mestre v{VERSAO_APP} — GURPS 4ª Edição · Sessões")
+        self.title(f"{NOME_JOGADOR} v{VERSAO_JOGADOR} — GURPS 4ª Edição"
+                   if self.jogador else
+                   f"Escudo do Mestre v{VERSAO_APP} — GURPS 4ª Edição · Sessões")
         aplicar_icone(self)
         self.configure(fg_color=FUNDO)
         preparar_janela(self,(1366,860),(420,560))  # até formato celular
         self.grid_columnconfigure(1, weight=1)
         self.grid_rowconfigure(0, weight=1)
-        self.repo = RepositorioSessoes(raiz if raiz is not None else pasta_dados_padrao())
+        if raiz is None:
+            raiz = (pasta_dados_jogador_padrao() if self.jogador
+                    else pasta_dados_padrao())
+        self.repo = (RepositorioJogador(raiz) if self.jogador
+                     else RepositorioSessoes(raiz))
         self.sessao, self.sujo, self.editor = None, False, None
         self.cartoes, self.mapa_modelos = {}, {}
         self.acoes_desfazer = PilhaDesfazer()
         self.catalogo, self.problemas = [], []
-        self.pagina = "Sessões"
+        self.pagina = "Minhas fichas" if self.jogador else "Sessões"
         self._resize_job = None
         self._fechando = False
         self._layout_cartoes = None
         self._tamanho_janela = None
         erro_biblioteca = ""
-        try:
-            self.biblioteca = self.repo.carregar_biblioteca()
-        except ErroArquivo as exc:
-            self.biblioteca = BibliotecaInimigos()
-            erro_biblioteca = str(exc)
+        self.biblioteca = None  # biblioteca de inimigos: só na completa
+        if not self.jogador:
+            try:
+                self.biblioteca = self.repo.carregar_biblioteca()
+            except ErroArquivo as exc:
+                self.biblioteca = BibliotecaInimigos()
+                erro_biblioteca = str(exc)
+        else:
+            try:
+                self.colecao_jogador = self.repo.carregar()
+            except ErroArquivo as exc:
+                # Arquivo preservado e bloqueado para gravação (DocumentoJSON).
+                erro_biblioteca = str(exc)
         self.bibliotecas, self.problemas_bibliotecas = [], []
         try:
             self.bibliotecas, self.problemas_bibliotecas = \
@@ -63,11 +104,17 @@ class EscudoMestreApp(ctk.CTk, Apresentacao):
             erro_biblioteca = erro_biblioteca or str(exc)
         self._construir()
         self._render_bibliotecas()
-        self._catalogo()
-        self._render_biblioteca()
-        self._render_elenco()
-        self._render_cena()
-        self.mostrar("Sessões")
+        if self.jogador:
+            self._render_fichas_jogador()
+            self._render_testes_jogador()
+            self.rolador.atualizar_jogador(self.fichas, self.historico_testes)
+            self.mostrar("Minhas fichas")
+        else:
+            self._catalogo()
+            self._render_biblioteca()
+            self._render_elenco()
+            self._render_cena()
+            self.mostrar("Sessões")
         self.after_idle(lambda: self.adaptar_layout())
         self.protocol("WM_DELETE_WINDOW", self.fechar)
         self.bind("<Control-s>", self._atalho_salvar)
@@ -76,10 +123,23 @@ class EscudoMestreApp(ctk.CTk, Apresentacao):
         self.bind("<Escape>", self._atalho_fechar)
         self.bind("<Configure>", self._redimensionar, add=True)
         if erro_biblioteca:
-            self.after(150, lambda: messagebox.showerror("Biblioteca preservada", erro_biblioteca, parent=self))
+            self.after(150, lambda: messagebox.showerror(
+                "Fichas preservadas" if self.jogador else "Biblioteca preservada",
+                erro_biblioteca, parent=self))
 
 
     def _contexto(self):
+        if self.jogador:
+            n = len(self.fichas)
+            self.contexto.configure(
+                text=f"Minhas fichas\n{n} ficha{'s' if n != 1 else ''}")
+            self.subtitulo.configure(text=f"Jogador  ›  {self.pagina}")
+            self.estado_salvo.configure(
+                text="● Alterações não salvas" if self.sujo else "✓ Fichas salvas")
+            self.title(f"{'* ' if self.sujo else ''}{NOME_JOGADOR} "
+                       f"v{VERSAO_JOGADOR} — {self.pagina}")
+            self.atualizar_desfazer()
+            return
         s = self.sessao
         self.contexto.configure(text=f"{s.campanha or 'Campanha livre'}\n{s.nome}" if s else "Nenhuma sessão aberta")
         self.subtitulo.configure(text=f"Sessões  ›  {s.nome}  ›  {self.pagina}" if s else "Organize suas campanhas em sessões independentes.")
@@ -88,11 +148,15 @@ class EscudoMestreApp(ctk.CTk, Apresentacao):
         self.atualizar_desfazer()
 
     def _catalogo(self):
+        if self.jogador:
+            return  # sem mesas/sessões nesta edição
         self.catalogo, self.problemas = self.repo.listar()
         self._render_sessoes()
 
 
     def dialogo_sessao(self, editar=False):
+        if self.jogador:
+            return None  # ação do mestre: não existe no Jogador
         if not self.validar_cena():
             return
         janela = ctk.CTkToplevel(self)
@@ -124,6 +188,8 @@ class EscudoMestreApp(ctk.CTk, Apresentacao):
         janela.after(60, janela.grab_set)
 
     def criar_sessao(self, nome, campanha=""):
+        if self.jogador:
+            return None  # ação do mestre: não existe no Jogador
         if not self._antes_trocar():
             return False
         try:
@@ -222,10 +288,67 @@ class EscudoMestreApp(ctk.CTk, Apresentacao):
         self._contexto()
 
 
+    # ── Edição Jogador: fichas próprias ─────────────────────────────────
+    def _obter_ficha_jogador(self, ident):
+        return self.colecao_jogador.obter(ident)
+
+    def _render_jogador(self):
+        self._render_fichas_jogador()
+        self._render_testes_jogador()
+        if hasattr(self, "rolador"):
+            self.rolador.atualizar_jogador(self.fichas, self.historico_testes)
+        self._contexto()
+
+    def registrar_teste_jogador(self, registro):
+        self.colecao_jogador.registrar_teste(registro)
+        self._render_testes_jogador()
+
+    def testar_ficha(self, ident):
+        self.mostrar("Testes")
+        chave = next((k for k, v in self.rolador.mapa_pessoas.items()
+                      if v == ident), None)
+        if chave:
+            self.rolador.pessoa.set(chave)
+            self.rolador.alvos()
+        self.rolador.definir_expandido(True)
+
+    def duplicar_ficha(self, ident):
+        if not self.jogador:
+            return
+        copia = copiar_ficha(self._obter_ficha_jogador(ident), novos_ids=True)
+        nomes = {f.nome.casefold() for f in self.fichas}
+        base_nome, n = f"{copia.nome} (cópia)", 2
+        copia.nome = base_nome
+        while copia.nome.casefold() in nomes:
+            copia.nome = f"{base_nome} {n}"
+            n += 1
+        self.fichas.append(copia)
+        self.marcar()
+        self._render_jogador()
+        self.status.configure(text=f"Ficha duplicada: {copia.nome}.")
+        return copia
+
     def nova_ficha(self):
         if self.editor and self.editor.winfo_exists():
             self.editor.lift()
             return self.editor
+        if self.jogador:
+            if not self.validar_cena():
+                return
+            def salvar_jogador(ficha):
+                ficha.tipo = "Personagem"
+                self.fichas.append(ficha)
+                self.marcar()
+                self._render_jogador()
+                self.status.configure(text=f"Ficha criada: {ficha.nome}.")
+            def criar_jogador(pontos, limite, _motivo=""):
+                ficha = PersonagemGURPS(pontos_iniciais=pontos,
+                                        limite_desvantagens=limite)
+                self.editor = EditorFicha(self, ficha, salvar_jogador,
+                                          jogador=True)
+            self.etapa_pontos = DialogoPontosIniciais(
+                self, criar_jogador, titulo="Nova ficha — pontos iniciais")
+            return self.etapa_pontos
         if not self._exigir_sessao() or not self.validar_cena():
             return
         ident_sessao = self.sessao.id
@@ -247,6 +370,20 @@ class EscudoMestreApp(ctk.CTk, Apresentacao):
             return self.editor
         if not self.validar_cena():
             return
+        if self.jogador:
+            def salvar_jogador(ficha):
+                ficha.tipo = "Personagem"
+                for pos, atual in enumerate(self.fichas):
+                    if atual.id == ident:
+                        self.fichas[pos] = ficha
+                        break
+                else:
+                    raise ValueError("A ficha não existe mais.")
+                self.marcar()
+                self._render_jogador()
+            self.editor = EditorFicha(self, self._obter_ficha_jogador(ident),
+                                      salvar_jogador, jogador=True)
+            return self.editor
         ident_sessao = self.sessao.id
         def salvar(ficha):
             self._mesma_sessao(ident_sessao)
@@ -262,10 +399,35 @@ class EscudoMestreApp(ctk.CTk, Apresentacao):
             raise ValueError("A sessão ativa mudou. Reabra a ficha na sessão correta.")
 
     def consultar(self, ident):
+        if self.jogador:
+            return ConsultaFicha(self, self._obter_ficha_jogador(ident))
         return ConsultaFicha(self, self.sessao.escudo.obter(ident))
 
     def excluir_ficha(self, ident):
         if not self.validar_cena(): return
+        if self.jogador:
+            ficha = self._obter_ficha_jogador(ident)
+            if not messagebox.askyesno(
+                    "Excluir ficha",
+                    f"Excluir {ficha.nome} das suas fichas? "
+                    "Você poderá desfazer.", parent=self):
+                return False
+            indice = self.fichas.index(ficha)
+            copia = deepcopy(ficha)
+            self.fichas.remove(ficha)
+            def restaurar():
+                if any(f.id == ident for f in self.fichas):
+                    raise ValueError("A ficha já foi restaurada.")
+                self.fichas.insert(min(indice, len(self.fichas)), copia)
+                self.marcar()
+                self._render_jogador()
+            self.acoes_desfazer.adicionar("jogador", f"Excluir {ficha.nome}",
+                                          restaurar)
+            self.marcar()
+            self._render_jogador()
+            self.status.configure(
+                text=f"{ficha.nome} excluída. Use Desfazer para recuperar.")
+            return True
         escudo=self.sessao.escudo
         registro=escudo.obter(ident)
         if not messagebox.askyesno("Excluir ficha", f"Excluir {registro.ficha.nome} desta sessão? Você poderá desfazer.", parent=self): return
@@ -382,6 +544,11 @@ class EscudoMestreApp(ctk.CTk, Apresentacao):
             self.ataque.pack_forget()
 
     def vital(self, ident, campo, valor):
+        if self.jogador:
+            self._obter_ficha_jogador(ident).alterar(campo, valor)
+            self.marcar()
+            self._render_fichas_jogador()
+            return
         self.sessao.escudo.obter(ident).ficha.alterar(campo, valor)
         self.marcar()
         if ident in self.cartoes:
@@ -466,6 +633,8 @@ class EscudoMestreApp(ctk.CTk, Apresentacao):
         self.status.configure(text="Biblioteca salva. As fichas em cena continuam independentes.")
 
     def novo_modelo(self):
+        if self.jogador:
+            return None  # ação do mestre: não existe no Jogador
         if self.editor and self.editor.winfo_exists():
             self.editor.lift()
             return self.editor
@@ -559,6 +728,13 @@ class EscudoMestreApp(ctk.CTk, Apresentacao):
         return resultado
 
     def validar_cena(self):
+        if self.jogador:
+            for editores in getattr(self, "editores_vitais", {}).values():
+                for e in editores.values():
+                    if e.erro:
+                        self._erro(e.erro)
+                        return False
+            return True
         for card in self.cartoes.values():
             for e in card.editores.values():
                 if e.erro:
@@ -584,6 +760,19 @@ class EscudoMestreApp(ctk.CTk, Apresentacao):
         if self.editor and self.editor.winfo_exists():
             if not self.editor.salvar():
                 return False
+        if self.jogador:
+            if not self.validar_cena():
+                return False
+            try:
+                self.repo.salvar(self.colecao_jogador)
+            except ErroArquivo as exc:
+                self._erro(exc)
+                return False
+            self.sujo = False
+            self._contexto()
+            self.status.configure(
+                text=f"Fichas salvas às {datetime.now():%H:%M:%S}.")
+            return True
         if not self.sessao:
             return True
         if not self.validar_cena():
@@ -608,6 +797,8 @@ class EscudoMestreApp(ctk.CTk, Apresentacao):
     # ── Mesas: exportar / importar / deletar ────────────────────────────
     def exportar(self, ident=None):
         """Exporta a mesa (aberta ou da lista) inteira num JSON só."""
+        if self.jogador:
+            return None  # sem mesas nesta edição
         if ident is None:
             if not self._exigir_sessao() or not self.validar_cena():
                 return
@@ -637,6 +828,8 @@ class EscudoMestreApp(ctk.CTk, Apresentacao):
             self._erro(exc)
 
     def importar_mesa(self):
+        if self.jogador:
+            return None  # ação do mestre: não existe no Jogador
         caminho = filedialog.askopenfilename(
             parent=self, title="Importar mesa",
             filetypes=[("Mesa/sessão JSON", "*.json *.bak")])
@@ -740,6 +933,8 @@ class EscudoMestreApp(ctk.CTk, Apresentacao):
 
     # ── Exportar / importar fichas ──────────────────────────────────────
     def _ficha_por_id(self, ident, modelo=False):
+        if self.jogador:
+            return self._obter_ficha_jogador(ident)
         if modelo:
             return self.biblioteca.obter(ident).ficha
         return self.sessao.escudo.obter(ident).ficha
@@ -753,7 +948,8 @@ class EscudoMestreApp(ctk.CTk, Apresentacao):
             initialfile=intercambio.nome_arquivo(ficha.nome), defaultextension=".json",
             filetypes=[("Ficha JSON", "*.json")])
         if not caminho: return
-        Path(caminho).write_text(_json.dumps(intercambio.exportar_ficha(ficha, "biblioteca" if modelo else "sessao"),
+        origem = "jogador" if self.jogador else "biblioteca" if modelo else "sessao"
+        Path(caminho).write_text(_json.dumps(intercambio.exportar_ficha(ficha, origem),
                                               ensure_ascii=False, indent=2), encoding="utf-8")
         self.status.configure(text=f"Ficha {ficha.nome} exportada.")
 
@@ -826,6 +1022,103 @@ class EscudoMestreApp(ctk.CTk, Apresentacao):
         self._render_tudo()
         self.status.configure(text=f"{len(aceitas)} ficha(s) importada(s).")
 
+    # ── Edição Jogador: importar / exportar fichas ───────────────────────
+    def exportar_pacote_jogador(self, caminho=None):
+        if not self.fichas:
+            messagebox.showinfo("Exportar fichas",
+                                "Você ainda não tem fichas para exportar.",
+                                parent=self)
+            return None
+        if caminho is None:
+            caminho = filedialog.asksaveasfilename(
+                parent=self, title="Exportar minhas fichas",
+                initialfile="minhas-fichas.json", defaultextension=".json",
+                filetypes=[("Pacote JSON", "*.json")])
+            if not caminho:
+                return None
+        Path(caminho).write_text(
+            _json.dumps(intercambio.exportar_pacote(self.fichas, "jogador"),
+                        ensure_ascii=False, indent=2), encoding="utf-8")
+        self.status.configure(
+            text=f"{len(self.fichas)} ficha(s) exportada(s). "
+                 "Abrem na versão completa do mestre.")
+        return caminho
+
+    def importar_fichas_jogador(self, caminho=None):
+        """Importa ficha/pacote/sessão/mesa completa, oferecendo as fichas.
+
+        Numa mesa completa, só as fichas do elenco são oferecidas (NPCs
+        desmarcados), com as bibliotecas ligadas acompanhando; cena,
+        combate e dados do mestre não entram nem são alterados.
+        """
+        if caminho is None:
+            caminho = filedialog.askopenfilename(
+                parent=self, title="Importar ficha(s)",
+                filetypes=[("Ficha/pacote/mesa JSON", "*.json *.bak")])
+            if not caminho:
+                return None
+        try:
+            fichas, bibliotecas, origem = intercambio.ler_fichas_e_bibliotecas(
+                Path(caminho).read_text(encoding="utf-8"))
+        except Exception as exc:
+            messagebox.showerror("Importar fichas", str(exc), parent=self)
+            return None
+        self.dialogo_importar = DialogoSelecaoFichas(
+            self, fichas,
+            lambda escolhidas: self._importar_selecionadas(
+                escolhidas, bibliotecas, origem),
+            origem=origem)
+        return self.dialogo_importar
+
+    def _importar_selecionadas(self, escolhidas, bibliotecas=(), origem=""):
+        if not escolhidas:
+            self.status.configure(text="Nenhuma ficha selecionada para importar.")
+            return []
+        duplicados = [f.nome for f in escolhidas
+                      if any(e.nome.casefold() == f.nome.casefold()
+                             for e in self.fichas)]
+        estrategia = "manter"
+        if duplicados:
+            resposta = messagebox.askyesnocancel(
+                "Fichas com mesmo nome",
+                f"Já existe: {', '.join(duplicados)}.\n"
+                "Sim = substituir · Não = manter as duas com sufixo · "
+                "Cancelar = não importar.", parent=self)
+            if resposta is None:
+                return []
+            estrategia = "substituir" if resposta else "manter"
+        aceitas, substituidas = intercambio.resolver_duplicados(
+            escolhidas, self.fichas, estrategia)
+        for ficha in substituidas:
+            alvo = next(e for e in self.fichas
+                        if e.nome.casefold() == ficha.nome.casefold())
+            self.fichas.remove(alvo)
+        for ficha in aceitas:
+            ficha.id = __import__("uuid").uuid4().__str__()
+            ficha.tipo = "Personagem"  # no Jogador, toda ficha é própria
+            self.fichas.append(ficha)
+        novas_bibliotecas = 0
+        for biblioteca in bibliotecas:
+            if all(b.id != biblioteca.id for b in self.bibliotecas):
+                try:
+                    self.repo.salvar_biblioteca_campanha(biblioteca)
+                except ErroArquivo as exc:
+                    self._erro(exc)
+                    continue
+                self.bibliotecas.append(biblioteca)
+                novas_bibliotecas += 1
+        if novas_bibliotecas:
+            self.bibliotecas.sort(key=lambda b: b.nome.casefold())
+            self._render_bibliotecas()
+        self.marcar()
+        self._render_jogador()
+        self.status.configure(
+            text=f"{len(aceitas)} ficha(s) importada(s)"
+                 + (f" de {origem}" if origem else "")
+                 + (f" · {novas_bibliotecas} biblioteca(s) ligada(s)"
+                    if novas_bibliotecas else "") + ".")
+        return aceitas
+
     # ── Bibliotecas modulares de campanha ────────────────────────────────
     def bibliotecas_ativas(self):
         """Ativas na mesa aberta; sem escolha na mesa, valem as padrão."""
@@ -870,7 +1163,8 @@ class EscudoMestreApp(ctk.CTk, Apresentacao):
         self.status.configure(
             text=f"Biblioteca “{biblioteca.nome}” "
                  f"{'ativada' if self.biblioteca_ativa(biblioteca) else 'desativada'}"
-                 + (f" na mesa {self.sessao.nome}." if self.sessao
+                 + (" para suas fichas." if self.jogador else
+                    f" na mesa {self.sessao.nome}." if self.sessao
                     else " como padrão para mesas novas."))
 
     def nova_biblioteca(self):
@@ -994,13 +1288,24 @@ class EscudoMestreApp(ctk.CTk, Apresentacao):
         if self.editor and self.editor.winfo_exists():
             self.editor.cancelar()
             if self.editor.winfo_exists():return
-        if self.sujo or any(e.erro for c in self.cartoes.values() for e in c.editores.values()):
-            resposta = messagebox.askyesnocancel("Salvar sessão", "Salvar a sessão antes de fechar?", parent=self)
+        vitais_erro = (any(e.erro for editores in
+                           getattr(self, "editores_vitais", {}).values()
+                           for e in editores.values())
+                       if self.jogador else
+                       any(e.erro for c in self.cartoes.values()
+                           for e in c.editores.values()))
+        if self.sujo or vitais_erro:
+            resposta = messagebox.askyesnocancel(
+                "Salvar fichas" if self.jogador else "Salvar sessão",
+                "Salvar suas fichas antes de fechar?" if self.jogador
+                else "Salvar a sessão antes de fechar?", parent=self)
             if resposta is None or (resposta and not self.salvar()):
                 return
         self.destroy()
 
     def contexto_desfazer(self):
+        if self.jogador:
+            return 'bibliotecas' if self.pagina == 'Bibliotecas' else 'jogador'
         if self.pagina == 'Biblioteca de Inimigos':
             return 'biblioteca'
         if self.pagina == 'Bibliotecas':

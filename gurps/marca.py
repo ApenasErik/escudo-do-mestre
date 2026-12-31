@@ -10,10 +10,12 @@ from __future__ import annotations
 import sys
 from pathlib import Path
 
-from . import __version__
+from . import __version__, __version_jogador__
 
 VERSAO_APP = __version__
 NOME_APP = "Escudo do Mestre"
+VERSAO_JOGADOR = __version_jogador__
+NOME_JOGADOR = "Escudo do Mestre — Jogador"
 
 
 def pasta_assets() -> Path:

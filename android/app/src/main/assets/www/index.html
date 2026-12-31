@@ -5,260 +5,127 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Escudo do Mestre</title>
 <style>
-:root{--fundo:#101312;--cartao:#1b201d;--cartao2:#232a26;--texto:#ece7da;--muted:#a8a294;--ouro:#d9b878;--verde:#7fc98f;--vermelho:#e08a7a;--borda:#333b36}
+:root{--fundo:#101312;--cartao:#1b201d;--cartao2:#232a26;--texto:#ece7da;--muted:#a8a294;
+--ouro:#d9b878;--verde:#7fc98f;--vermelho:#e08a7a;--borda:#333b36;--nav:64px}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-body{margin:0;background:var(--fundo);color:var(--texto);font-family:system-ui,Roboto,sans-serif;padding-bottom:76px}
-header{padding:16px 18px 8px;display:flex;align-items:center;gap:12px}
-header img{width:40px;height:40px}
-header h1{font-size:20px;margin:0}
+body{margin:0;background:var(--fundo);color:var(--texto);
+font-family:system-ui,Roboto,"Segoe UI",sans-serif;padding-bottom:calc(var(--nav) + 54px)}
+body.sem-nav{padding-bottom:76px}
+header{padding:14px 16px 6px;display:flex;align-items:center;gap:12px;max-width:820px;margin:0 auto}
+header img{width:42px;height:42px}
+header h1{font-size:20px;margin:0;line-height:1.15}
 header small{color:var(--ouro)}
-main{padding:8px 14px 20px;max-width:760px;margin:0 auto}
+main{padding:6px 14px 24px;max-width:820px;margin:0 auto}
 .cartao{background:var(--cartao);border:1px solid var(--borda);border-radius:14px;padding:14px;margin:10px 0}
 .clicavel{cursor:pointer}.clicavel:active{background:var(--cartao2)}
-h2{font-size:17px;margin:18px 2px 6px;color:var(--ouro)}
+h2{font-size:18px;margin:16px 2px 6px;color:var(--ouro)}
 h3{margin:4px 0;font-size:16px}
 .muted{color:var(--muted);font-size:13px}
-button{background:var(--cartao2);color:var(--texto);border:1px solid var(--borda);border-radius:10px;padding:12px 16px;font-size:15px;min-height:48px}
+button{background:var(--cartao2);color:var(--texto);border:1px solid var(--borda);
+border-radius:10px;padding:10px 14px;font-size:15px;min-height:44px;cursor:pointer}
 button.primario{background:var(--verde);color:#10240f;border:none;font-weight:700}
-button:active{filter:brightness(1.2)}
-.grade{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px}
-.stat{background:var(--cartao2);border-radius:10px;padding:10px;text-align:center}
-.stat b{display:block;font-size:19px}
+button.ouro{background:var(--ouro);color:#241a05;border:none;font-weight:700}
+button.perigo{color:var(--vermelho)}
+button:disabled{opacity:.45}
+button:active{filter:brightness(1.25)}
+.acoes{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
+.acoes button{flex:1 1 auto}
+.grade{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:8px;margin:10px 0}
+.stat{background:var(--cartao2);border-radius:10px;padding:9px 6px;text-align:center}
+.stat b{display:block;font-size:18px}
 .stat span{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
-.linha{display:flex;justify-content:space-between;gap:10px;padding:8px 2px;border-bottom:1px solid var(--borda)}
+.linha{display:flex;justify-content:space-between;align-items:center;gap:10px;
+padding:9px 2px;border-bottom:1px solid var(--borda);min-height:44px}
 .linha:last-child{border-bottom:none}
-nav{position:fixed;left:0;right:0;bottom:0;background:#151917;border-top:1px solid var(--borda);display:flex;z-index:10}
-nav button{flex:1;background:none;border:none;border-radius:0;color:var(--muted);font-size:12px;padding:8px 2px 10px;min-height:60px}
+nav{position:fixed;left:0;right:0;bottom:0;height:var(--nav);background:#151917;
+border-top:1px solid var(--borda);display:flex;z-index:30;padding-bottom:env(safe-area-inset-bottom)}
+nav button{flex:1;background:none;border:none;border-radius:0;color:var(--muted);
+font-size:12px;padding:6px 2px;min-height:56px}
 nav button.ativo{color:var(--ouro);box-shadow:inset 0 2px 0 var(--ouro)}
-nav .ico{display:block;font-size:20px;margin-bottom:2px}
-.retrato{width:64px;height:64px;border-radius:12px;object-fit:cover;background:var(--cartao2)}
-.iniciais{width:64px;height:64px;border-radius:12px;background:#3a4a3f;color:var(--ouro);display:flex;align-items:center;justify-content:center;font-size:24px;font-weight:700}
+nav .ico{display:block;font-size:20px;margin-bottom:1px}
+body.sem-nav nav,body.sem-nav #testes{display:none}
+#testes{position:fixed;left:0;right:0;bottom:var(--nav);z-index:29;background:#171c19;
+border-top:1px solid var(--borda)}
+#testes .aba{width:100%;background:none;border:none;border-radius:0;color:var(--ouro);
+font-weight:700;min-height:48px;font-size:15px;text-align:left;padding:10px 16px}
+#testes .painel{padding:4px 16px 14px;max-width:820px;margin:0 auto;max-height:55vh;overflow:auto}
+.retrato{width:64px;height:64px;border-radius:12px;object-fit:cover;background:var(--cartao2);flex:none}
+.retrato-grande{width:128px;height:128px;border-radius:16px;object-fit:cover;background:var(--cartao2);flex:none}
+.iniciais-grande{width:128px;height:128px;border-radius:16px;background:#3a4a3f;color:var(--ouro);display:flex;align-items:center;justify-content:center;font-size:44px;font-weight:700;flex:none}
+.iniciais{width:64px;height:64px;border-radius:12px;background:#3a4a3f;color:var(--ouro);
+display:flex;align-items:center;justify-content:center;font-size:24px;font-weight:700;flex:none}
 .flex{display:flex;gap:12px;align-items:center}
-input,select{background:var(--cartao2);color:var(--texto);border:1px solid var(--borda);border-radius:10px;padding:12px;font-size:16px;width:100%}
+.cresce{flex:1;min-width:0}
+input,select,textarea{background:var(--cartao2);color:var(--texto);border:1px solid var(--borda);
+border-radius:10px;padding:11px;font-size:16px;width:100%;min-height:44px}
+textarea{min-height:64px}
 label{font-size:13px;color:var(--muted);display:block;margin:12px 0 4px}
-.dados{font-size:44px;text-align:center;letter-spacing:8px;margin:10px 0}
-.resultado{text-align:center;font-size:18px}
+.dados{font-size:40px;text-align:center;letter-spacing:6px;margin:8px 0}
+.resultado{text-align:center;font-size:17px}
 .aviso{background:#3a2f1c;border:1px solid var(--ouro);border-radius:10px;padding:10px;margin:10px 0;font-size:14px}
-.vazio{text-align:center;color:var(--muted);padding:36px 16px}
+.erro{background:#3a201c;border:1px solid var(--vermelho);border-radius:10px;padding:10px;margin:10px 0;font-size:14px}
+.vazio{text-align:center;color:var(--muted);padding:34px 16px}
 .voltar{background:none;border:none;color:var(--ouro);font-size:16px;padding:8px 0;min-height:44px}
-.tag{display:inline-block;background:var(--cartao2);border-radius:20px;padding:2px 10px;font-size:12px;color:var(--muted);margin-right:6px}
+.tag{display:inline-block;background:var(--cartao2);border-radius:20px;padding:3px 10px;
+font-size:12px;color:var(--muted);margin:2px 4px 2px 0}
+.tag.ouro{color:var(--ouro);border:1px solid var(--ouro)}
+.tag.verde{color:var(--verde)} .tag.vermelho{color:var(--vermelho)}
+.abas{display:flex;gap:6px;overflow-x:auto;padding:6px 0;scrollbar-width:none}
+.abas button{flex:none;min-height:44px;border-radius:22px;padding:8px 16px}
+.abas button.ativo{background:var(--ouro);color:#241a05;border-color:var(--ouro);font-weight:700}
+.stepper{display:flex;align-items:center;gap:6px}
+.stepper button{width:44px;height:44px;padding:0;font-size:20px;flex:none}
+.stepper b{min-width:52px;text-align:center;font-size:17px}
+.atributo{background:var(--cartao2);border-radius:12px;padding:10px;text-align:center}
+.atributo .rot{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em}
+.atributo .stepper{justify-content:center;margin-top:6px}
+.atributo .stepper b{font-size:24px;min-width:44px}
+.atributo .custo{font-size:12px;color:var(--ouro)}
+.barra-pontos{position:sticky;top:0;z-index:20;background:#171c19;border:1px solid var(--borda);
+border-radius:12px;padding:10px 12px;margin:10px 0;font-size:14px}
+.barra-pontos .trilho{height:8px;background:var(--cartao2);border-radius:6px;overflow:hidden;margin-top:6px}
+.barra-pontos .preenchimento{height:100%;background:var(--verde)}
+.barra-pontos.estouro .preenchimento{background:var(--vermelho)}
+.rodape-editor{position:fixed;left:0;right:0;bottom:0;z-index:30;background:#151917;
+border-top:1px solid var(--borda);display:flex;gap:8px;padding:10px 14px calc(10px + env(safe-area-inset-bottom))}
+.rodape-editor button{flex:1;min-height:50px}
+#modal{position:fixed;inset:0;z-index:50;background:rgba(0,0,0,.62);display:none;
+align-items:flex-end;justify-content:center}
+#modal.aberto{display:flex}
+#modal .folha{background:var(--cartao);width:100%;max-width:820px;max-height:92vh;overflow:auto;
+border-radius:18px 18px 0 0;padding:18px 16px calc(18px + env(safe-area-inset-bottom))}
+#modal h2{margin-top:2px}
+#toast{position:fixed;left:14px;right:14px;bottom:calc(var(--nav) + 62px);z-index:60;
+background:#2a332d;border:1px solid var(--ouro);border-radius:12px;padding:12px 14px;
+display:none;align-items:center;gap:12px;box-shadow:0 8px 28px rgba(0,0,0,.5)}
+#toast.aberto{display:flex}
+#toast button{flex:none}
+.duas{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+@media(max-width:520px){.duas{grid-template-columns:1fr 1fr}}
+.check{display:flex;align-items:center;gap:10px;min-height:44px;font-size:15px;color:var(--texto);margin:4px 0}
+.check input{width:22px;height:22px;min-height:22px;flex:none}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}
+.chips button{min-height:44px;border-radius:22px}
+.chips button.ativo{background:var(--ouro);color:#241a05;font-weight:700;border-color:var(--ouro)}
+.turno-atual{border-color:var(--ouro);box-shadow:0 0 0 1px var(--ouro)}
+.barra-vida{height:9px;background:var(--cartao2);border-radius:6px;overflow:hidden;margin:6px 0}
+.barra-vida div{height:100%;background:var(--verde)}
+.barra-vida.baixa div{background:var(--vermelho)}
+small.quebra{display:block;overflow-wrap:anywhere}
 </style>
 </head>
 <body>
-<header><img src="logo.png" alt=""><div><h1>Escudo do Mestre</h1><small>GURPS 4ª ed. · v3.2.0</small></div></header>
+<header><img src="logo.png" alt=""><div class="cresce"><h1>Escudo do Mestre</h1>
+<small>GURPS 4ª ed. · v3.2.1 · offline</small></div><span id="chip-mesa"></span></header>
 <main id="app"></main>
+<div id="testes"></div>
 <nav id="nav"></nav>
+<div id="modal" onclick="if(event.target===this)fecharModal()"><div class="folha" id="modal-conteudo"></div></div>
+<div id="toast"></div>
 <input type="file" id="arquivo" accept=".json,application/json" multiple hidden>
-<script>
-"use strict";
-const $=s=>document.querySelector(s);
-const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-let estado=JSON.parse(localStorage.getItem("escudo-android")||'{"mesas":[],"fichas":[]}');
-let tela={nome:"mesas"};
-function salvar(){localStorage.setItem("escudo-android",JSON.stringify(estado));}
-const DANO={1:["1d-6","1d-5"],3:["1d-5","1d-4"],5:["1d-4","1d-3"],7:["1d-3","1d-2"],9:["1d-2","1d-1"],10:["1d-2","1d"],11:["1d-1","1d+1"],12:["1d-1","1d+2"],13:["1d","2d-1"],14:["1d","2d"],15:["1d+1","2d+1"],16:["1d+1","2d+2"],17:["1d+2","3d-1"],18:["1d+2","3d"],19:["2d-1","3d+1"],20:["2d-1","3d+2"],21:["2d","4d-1"],22:["2d","4d"],23:["2d+1","4d+1"],24:["2d+1","4d+2"],25:["2d+2","5d-1"],26:["2d+2","5d"],27:["3d-1","5d+1"],29:["3d","5d+2"],31:["3d+1","6d-1"],33:["3d+2","6d"],35:["4d-1","6d+1"],37:["4d","6d+2"],39:["4d+1","7d-1"],45:["5d","7d+1"],50:["5d+2","8d-1"],55:["6d","8d+1"],60:["7d-1","9d"],65:["7d+1","9d+2"],70:["8d","10d"],75:["8d+2","10d+2"],80:["9d","11d"],85:["9d+2","11d+2"],90:["10d","12d"],95:["10d+2","12d+2"],100:["11d","13d"]};
-function danoBasico(st){if(st>100){const e=Math.floor((st-100)/10);return[(11+e)+"d",(13+e)+"d"];}let k=1;for(const c in DANO)if(st>=+c)k=+c;return DANO[k];}
-const DIF={"Fácil":0,"Média":1,"Difícil":2,"Muito Difícil":3,"Facil":0,"Media":1,"Dificil":2};
-function atributo(f,n){return {ST:f.ST,DX:f.DX,IQ:f.IQ,HT:f.HT,Vontade:f.IQ+(f.vontade_mod||0),Percepção:f.IQ+(f.percepcao_mod||0),Percepcao:f.IQ+(f.percepcao_mod||0)}[n]??10;}
-function nhPericia(f,p){const pts=p.pontos||1;const degrau=pts===1?0:pts===2?1:1+Math.floor(pts/4);return atributo(f,p.atributo)+degrau-(DIF[p.dificuldade]??1);}
-function derivados(f){
-  const vel=(f.HT+f.DX)/4+(f.velocidade_mod||0);
-  const peso=(f.inventario||[]).reduce((s,i)=>s+(i.carregado===false?0:(i.peso||0)*(i.quantidade||1)),0)
-    +(f.armas||[]).reduce((s,a)=>s+(a.carregada===false?0:a.peso||0),0)
-    +(f.armaduras||[]).reduce((s,a)=>s+(a.carregada===false?0:a.peso||0),0);
-  const bc=f.ST*f.ST/10;let nivel=0;for(const m of[1,2,3,6,10])if(peso>bc*m)nivel++;
-  const [gdp,geb]=danoBasico(f.ST);
-  let rd=f.rd_geral||0;const locais={};
-  for(const a of f.armaduras||[]){if(a.equipada===false)continue;
-    if(a.rd_geral!=null)rd+=a.rd_geral;
-    for(const p of a.protecoes||[])locais[p.local]=(locais[p.local]||0)+(p.rd||0);}
-  const rdLocal=l=>rd+(locais[l]||0);
-  const media=Math.round((0.5*Math.max(rdLocal("Tronco"),rdLocal("Virilha"))
-    +0.15*(rdLocal("Braço direito")+rdLocal("Braço esquerdo"))/2
-    +0.20*(rdLocal("Perna direita")+rdLocal("Perna esquerda"))/2
-    +0.10*(rdLocal("Crânio")+rdLocal("Pescoço"))/2
-    +0.05*(rdLocal("Mão direita")+rdLocal("Mão esquerda")+rdLocal("Pé direito")+rdLocal("Pé esquerdo"))/4)*100)/100;
-  return{pv:f.ST+(f.pv_mod||0),pf:f.HT+(f.pf_mod||0),vontade:f.IQ+(f.vontade_mod||0),
-    percepcao:f.IQ+(f.percepcao_mod||0),velocidade:vel,deslocamento:Math.max(0,Math.floor(vel)+(f.deslocamento_mod||0)-nivel),
-    esquiva:Math.max(1,Math.floor(vel)+3+(f.esquiva_mod||0)+(f.bonus_defesa||0)-nivel),
-    gdp,geb,rd,rdMedia:media,peso:Math.round(peso*10)/10,nivelCarga:nivel};
-}
-function retratoHTML(f,grande){
-  if(f.retrato_base64)return `<img class="retrato" src="data:${esc(f.retrato_mime||"image/jpeg")};base64,${f.retrato_base64}" alt="">`;
-  const ini=(f.nome||"?").trim().split(/\s+/).slice(0,2).map(p=>p[0]).join("").toUpperCase();
-  return `<div class="iniciais">${esc(ini)}</div>`;
-}
-function todasFichas(){
-  const lista=[];
-  estado.mesas.forEach((m,mi)=>(m.fichas||[]).forEach((f,fi)=>lista.push({f,origem:m.nome,ref:["mesa",mi,fi]})));
-  estado.fichas.forEach((f,fi)=>lista.push({f,origem:"Ficha importada",ref:["solta",fi]}));
-  return lista;
-}
-function fichaPorRef(ref){
-  if(ref[0]==="mesa")return estado.mesas[ref[1]].fichas[ref[2]];
-  return estado.fichas[ref[1]];
-}
-function nav(){
-  const itens=[["mesas","▦","Mesas"],["fichas","👤","Fichas"],["dados","🎲","Testes"],["sobre","ℹ","Sobre"]];
-  $("#nav").innerHTML=itens.map(([n,i,r])=>`<button class="${tela.nome===n||(n==="fichas"&&tela.nome==="ficha")?"ativo":""}" onclick="ir('${n}')"><span class="ico">${i}</span>${r}</button>`).join("");
-}
-window.ir=n=>{tela={nome:n};render();window.scrollTo(0,0);};
-window.voltar=()=>{
-  if(tela.nome==="ficha"){tela={nome:tela.voltarPara||"fichas",mesa:tela.mesa};render();return true;}
-  if(tela.nome==="mesa"){ir("mesas");return true;}
-  return false;
-};
-function render(){
-  nav();
-  const app=$("#app");
-  if(tela.nome==="mesas")app.innerHTML=viewMesas();
-  else if(tela.nome==="mesa")app.innerHTML=viewMesa(tela.mesa);
-  else if(tela.nome==="fichas")app.innerHTML=viewFichas();
-  else if(tela.nome==="ficha")app.innerHTML=viewFicha(fichaPorRef(tela.ref));
-  else if(tela.nome==="dados")app.innerHTML=viewDados();
-  else if(tela.nome==="sobre")app.innerHTML=viewSobre();
-}
-function botaoImportar(){return `<button class="primario" onclick="document.getElementById('arquivo').click()">Importar JSON do computador</button>
-<p class="muted">No Escudo do Mestre do computador, exporte a mesa ou a ficha em JSON e abra o arquivo aqui. Fica guardado no aparelho, sem internet.</p>`;}
-function viewMesas(){
-  let h=`<h2>Mesas</h2>${botaoImportar()}`;
-  if(!estado.mesas.length)h+=`<div class="vazio">Nenhuma mesa ainda.<br>Importe uma mesa exportada do computador.</div>`;
-  estado.mesas.forEach((m,i)=>{
-    h+=`<div class="cartao clicavel" onclick="abrirMesa(${i})"><h3>${esc(m.nome)}</h3>
-    <span class="muted">${esc(m.campanha||"")} · ${(m.fichas||[]).length} fichas</span></div>`;});
-  return h;
-}
-window.abrirMesa=i=>{tela={nome:"mesa",mesa:i};render();};
-function cartaoFicha(f,ref,origem){
-  const d=derivados(f);
-  return `<div class="cartao clicavel flex" onclick='abrirFicha(${JSON.stringify(ref)})'>${retratoHTML(f)}
-  <div><h3>${esc(f.nome)}</h3><span class="muted">${esc(f.tipo||"")} · ${esc(origem||"")}<br>
-  PV ${f.pv_atual??d.pv}/${d.pv} · PF ${f.pf_atual??d.pf}/${d.pf} · Esquiva ${d.esquiva} · RD ${d.rd} (média ${d.rdMedia})</span></div></div>`;
-}
-function viewMesa(i){
-  const m=estado.mesas[i];if(!m)return viewMesas();
-  let h=`<button class="voltar" onclick="ir('mesas')">← Mesas</button><h2>${esc(m.nome)}</h2>
-  <p class="muted">${esc(m.campanha||"")}</p>`;
-  (m.fichas||[]).forEach((f,fi)=>h+=cartaoFicha(f,["mesa",i,fi],m.emCena&&m.emCena.includes(f.id)?"em cena":""));
-  h+=`<button onclick="excluirMesa(${i})">Excluir mesa do aparelho</button>`;
-  return h;
-}
-window.excluirMesa=i=>{if(confirm("Excluir esta mesa do aparelho? O arquivo original não é afetado.")){estado.mesas.splice(i,1);salvar();ir("mesas");}};
-function viewFichas(){
-  let h=`<h2>Fichas</h2>${botaoImportar()}`;
-  const lista=todasFichas();
-  if(!lista.length)h+=`<div class="vazio">Nenhuma ficha ainda.</div>`;
-  lista.forEach(({f,origem,ref})=>h+=cartaoFicha(f,ref,origem));
-  return h;
-}
-window.abrirFicha=ref=>{tela={nome:"ficha",ref,voltarPara:tela.nome==="mesa"?"mesa":"fichas",mesa:tela.mesa};render();window.scrollTo(0,0);};
-function stat(rotulo,valor){return `<div class="stat"><span>${rotulo}</span><b>${valor}</b></div>`;}
-function viewFicha(f){
-  if(!f)return `<div class="vazio">Ficha não encontrada.</div>`;
-  const d=derivados(f);
-  let h=`<button class="voltar" onclick="voltar()">← Voltar</button>
-  <div class="cartao flex">${retratoHTML(f)}<div><h3 style="font-size:20px">${esc(f.nome)}</h3>
-  <span class="tag">${esc(f.tipo||"Personagem")}</span><span class="tag">${f.pontos_iniciais??"?"} pts iniciais</span></div></div>
-  <div class="grade">${stat("ST",f.ST)}${stat("DX",f.DX)}${stat("IQ",f.IQ)}${stat("HT",f.HT)}
-  ${stat("PV",(f.pv_atual??d.pv)+"/"+d.pv)}${stat("PF",(f.pf_atual??d.pf)+"/"+d.pf)}
-  ${stat("Vontade",d.vontade)}${stat("Percepção",d.percepcao)}
-  ${stat("Velocidade",d.velocidade)}${stat("Desloc.",d.deslocamento)}
-  ${stat("Esquiva",d.esquiva)}${stat("RD",d.rd+" ("+d.rdMedia+")")}
-  ${stat("GdP",d.gdp)}${stat("GeB",d.geb)}${stat("Carga",d.peso+" kg")}</div>
-  <div class="cartao"><label>PV atual</label><input type="number" value="${f.pv_atual??d.pv}" onchange="ajustar(this,'pv_atual')">
-  <label>PF atual</label><input type="number" value="${f.pf_atual??d.pf}" onchange="ajustar(this,'pf_atual')">
-  <p class="muted">Ajuste rápido durante a sessão; fica guardado no aparelho.</p></div>`;
-  if((f.pericias||[]).length){h+=`<h2>Perícias</h2><div class="cartao">`+
-    f.pericias.map(p=>`<div class="linha"><span>${esc(p.nome)} <span class="muted">${esc(p.atributo)}/${esc(p.dificuldade)}</span></span><b>NH ${nhPericia(f,p)}</b></div>`).join("")+"</div>";}
-  if((f.tracos||[]).length){h+=`<h2>Vantagens e desvantagens</h2><div class="cartao">`+
-    f.tracos.map(t=>`<div class="linha"><span>${esc(t.nome)} <span class="muted">${esc(t.tipo)}</span></span><b>${t.pontos>0?"+":""}${t.pontos}</b></div>`).join("")+"</div>";}
-  h+=`<h2>Ataques</h2><div class="cartao">
-    <div class="linha"><span>Soco</span><b>${d.geb}−1 contusão</b></div>
-    <div class="linha"><span>Chute</span><b>${d.geb} contusão</b></div>`+
-    (f.armas||[]).map(a=>(a.perfis||[]).map(p=>`<div class="linha"><span>${esc(a.nome)} · ${esc(p.nome)}${a.alcance?" <span class=muted>alc. "+esc(a.alcance)+"</span>":""}</span><b>${esc(p.dano)} ${esc(p.tipo_dano)}</b></div>`).join("")).join("")+"</div>";
-  if((f.armaduras||[]).length){h+=`<h2>Armaduras</h2><div class="cartao">`+
-    f.armaduras.map(a=>`<div class="linha"><span>${esc(a.nome)}</span><b>${a.rd_geral!=null?"RD geral "+a.rd_geral+" (corpo todo)":(a.protecoes||[]).map(p=>esc(p.local)+" "+p.rd).join(", ")}</b></div>`).join("")+"</div>";}
-  if((f.inventario||[]).length){h+=`<h2>Inventário</h2><div class="cartao">`+
-    f.inventario.map(i=>`<div class="linha"><span>${esc(i.nome)}${i.quantidade>1?" ×"+i.quantidade:""}</span><span class="muted">${i.peso} kg</span></div>`).join("")+"</div>";}
-  return h;
-}
-window.ajustar=(el,campo)=>{const f=fichaPorRef(tela.ref);f[campo]=parseInt(el.value,10);salvar();};
-let ultimoTeste=null;
-function viewDados(){
-  const lista=todasFichas();
-  return `<h2>Teste 3d6</h2><div class="cartao">
-  <label>Personagem (opcional)</label><select id="d-personagem" onchange="periciasDoPersonagem()">
-  <option value="">— livre —</option>${lista.map((x,i)=>`<option value="${i}">${esc(x.f.nome)}</option>`).join("")}</select>
-  <label>Perícia / alvo</label><select id="d-pericia" onchange="nhDaPericia()"><option value="">—</option></select>
-  <label>NH</label><input id="d-nh" type="number" value="10">
-  <label>Modificador</label><input id="d-mod" type="number" value="0">
-  <p><button class="primario" style="width:100%" onclick="rolar()">🎲 Rolar 3d6</button></p>
-  <div id="d-resultado">${ultimoTeste||""}</div></div>`;
-}
-window.periciasDoPersonagem=()=>{
-  const i=$("#d-personagem").value,sel=$("#d-pericia");
-  sel.innerHTML='<option value="">—</option>';
-  if(i==="")return;const f=todasFichas()[+i].f;
-  (f.pericias||[]).forEach(p=>{const o=document.createElement("option");o.value=nhPericia(f,p);o.textContent=p.nome+" (NH "+nhPericia(f,p)+")";sel.appendChild(o);});
-};
-window.nhDaPericia=()=>{if($("#d-pericia").value)$("#d-nh").value=$("#d-pericia").value;};
-window.rolar=()=>{
-  const dados=[0,0,0].map(()=>1+Math.floor(Math.random()*6));
-  const total=dados.reduce((a,b)=>a+b,0);
-  const nh=parseInt($("#d-nh").value,10)||10,mod=parseInt($("#d-mod").value,10)||0,ef=nh+mod;
-  let classe;
-  if(total<=4||(total===5&&ef>=15)||(total===6&&ef>=16))classe="Sucesso Decisivo";
-  else if(total===18||(total===17&&ef<=15)||total-ef>=10)classe="Falha Crítica";
-  else if(total===17||total>ef)classe="Fracasso";else classe="Sucesso";
-  const margem=ef-total;
-  ultimoTeste=`<div class="dados">${dados.join(" · ")}</div>
-  <p class="resultado"><b>${total}</b> contra NH ${ef} — <b>${classe}</b><br>
-  <span class="muted">margem ${margem>=0?"+"+margem:margem}</span></p>`;
-  $("#d-resultado").innerHTML=ultimoTeste;
-};
-function viewSobre(){
-  return `<div style="text-align:center;padding:18px 0 4px"><img src="logo.png" style="width:120px" alt="">
-  <h2 style="color:var(--texto)">Escudo do Mestre</h2><p class="muted">Versão 3.2.0 · GURPS 4ª edição · Android</p></div>
-  <div class="cartao"><h3>O que é</h3><p>Gerenciador de mesa de RPG para GURPS: mesas, fichas completas,
-  testes 3d6 e bibliotecas modulares de campanha, como mini data packs que você ativa por mesa,
-  importa e exporta. Esta versão de celular lê as mesas e fichas exportadas do computador.</p></div>
-  <div class="cartao"><h3>Seus dados</h3><p>Tudo fica guardado no aparelho, sem internet.
-  Para trazer uma mesa, exporte o JSON no computador e importe aqui.</p></div>
-  <div class="cartao"><h3>Créditos</h3><p>Escudo do Mestre, projeto de Apenas Erik.
-  Logo: dados poliédricos em anel, arte do autor. GURPS é marca da Steve Jackson Games;
-  este é um projeto de fã, sem afiliação, e não reproduz texto dos livros.</p></div>`;
-}
-function fichasDeSessao(sessao){
-  return ((sessao.escudo||{}).personagens||[]).map(r=>r.ficha).filter(Boolean);
-}
-function importarDados(dados,nomeArquivo){
-  if(Array.isArray(dados)){dados.forEach(d=>estado.fichas.push(d.ficha||d));return dados.length+" fichas";}
-  const fmt=dados.formato;
-  if(fmt==="escudo-mesa"&&dados.sessao){
-    const s=dados.sessao;
-    estado.mesas.push({nome:s.nome||nomeArquivo,campanha:s.campanha||"",fichas:fichasDeSessao(s),
-      emCena:(s.escudo||{}).em_cena||[]});
-    return "mesa "+(s.nome||"");
-  }
-  if(fmt==="escudo-ficha"&&dados.ficha){estado.fichas.push(dados.ficha);return "ficha "+dados.ficha.nome;}
-  if(fmt==="escudo-pacote-fichas"&&Array.isArray(dados.fichas)){dados.fichas.forEach(f=>estado.fichas.push(f));return dados.fichas.length+" fichas";}
-  if(dados.escudo&&Array.isArray(dados.escudo.personagens)){
-    estado.mesas.push({nome:dados.nome||nomeArquivo,campanha:dados.campanha||"",fichas:fichasDeSessao(dados),emCena:dados.escudo.em_cena||[]});
-    return "mesa "+(dados.nome||"");
-  }
-  if(dados.nome&&(dados.ST||dados.pericias)){estado.fichas.push(dados);return "ficha "+dados.nome;}
-  throw new Error("formato não reconhecido");
-}
-$("#arquivo").addEventListener("change",async ev=>{
-  const msgs=[];
-  for(const arq of ev.target.files){
-    try{msgs.push(importarDados(JSON.parse(await arq.text()),arq.name));}
-    catch(e){msgs.push(arq.name+": "+e.message);}
-  }
-  salvar();ev.target.value="";render();
-  alert("Importado: "+msgs.join(", "));
-});
-render();
-</script>
+<input type="file" id="arquivo-retrato" accept="image/*" hidden>
+<script src="regras.js"></script>
+<script src="biblioteca-basica.js"></script>
+<script src="app.js"></script>
 </body>
 </html>

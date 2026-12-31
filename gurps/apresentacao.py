@@ -9,12 +9,19 @@ import customtkinter as ctk
 from .widgets import (Componentes, Quadro, RolagemEstavel, Rotulo, FUNDO, PAINEL,
                       PAINEL2, BORDA, TEXTO, MUTED, OURO, VERMELHO, LATERAL,
                       FONTE, botao, largura_logica, colunas_cartoes, ponto_quebra,
-                      quebra_dinamica)
+                      quebra_dinamica, EditorNumero, BarraProgresso)
 from .ux import Icone, EstadoVazio, GradeCards, CartaoLista, Dica, menu_acoes
 from .hub import RoladorSessao, CartaoPersonagem
 from .painel_ataque import PainelAtaque
 from .janelas import preparar_janela
-from .marca import VERSAO_APP, carregar_logo
+from .marca import VERSAO_APP, VERSAO_JOGADOR, carregar_logo
+
+# Edição Jogador: só fichas próprias, bibliotecas, testes e sobre.
+# Nenhuma página de mestre (sessões/escudo/cena/combate/inimigos) existe aqui.
+PAGINAS_JOGADOR = (('Minhas fichas', 'Minhas fichas', 'pessoa', 'Fichas'),
+                   ('Bibliotecas', 'Bibliotecas', 'livro', 'Bibliotecas'),
+                   ('Testes', 'Testes', 'dados', 'Testes'),
+                   ('Sobre', 'Sobre', 'info', 'Sobre'))
 
 PAGINAS = (('Sessões', 'Sessões', 'mochila', 'Sessões'),
            ('Escudo da Sessão', 'Escudo da sessão', 'escudo', 'Escudo'),
@@ -25,6 +32,9 @@ PAGINAS = (('Sessões', 'Sessões', 'mochila', 'Sessões'),
 
 
 class Apresentacao(Componentes):
+    def _paginas_edicao(self):
+        return PAGINAS_JOGADOR if getattr(self, 'jogador', False) else PAGINAS
+
     # ------------------------------------------------------------------ casca
     def _construir(self):
         self.sidebar_recolhida = False
@@ -50,7 +60,7 @@ class Apresentacao(Componentes):
         self.container.grid_columnconfigure(0, weight=1)
         self.container.grid_rowconfigure(0, weight=1)
         self.paginas, self.rolagens = {}, {}
-        for titulo, _rotulo, _icone, _curto in PAGINAS:
+        for titulo, _rotulo, _icone, _curto in self._paginas_edicao():
             page = Quadro(self.container, fg_color=FUNDO, corner_radius=0)
             page.grid(row=0, column=0, sticky='nsew')
             page.grid_columnconfigure(0, weight=1)
@@ -60,24 +70,31 @@ class Apresentacao(Componentes):
             page._parent_canvas = rolagem
             self.paginas[titulo] = page
             self.rolagens[titulo] = rolagem
-        self._construir_sessoes()
-        self._construir_hub()
-        self._construir_elenco()
-        self._construir_biblioteca()
-        self._construir_bibliotecas()
+        if getattr(self, 'jogador', False):
+            self._construir_minhas_fichas()
+            self._construir_bibliotecas()
+            self._construir_testes()
+        else:
+            self._construir_sessoes()
+            self._construir_hub()
+            self._construir_elenco()
+            self._construir_biblioteca()
+            self._construir_bibliotecas()
         self._construir_sobre()
         self.rolador = RoladorSessao(main, self)
         self.rolador.grid(row=2, column=0, sticky='ew', padx=16, pady=(6, 4))
         footer = self.footer = Quadro(main, fg_color=FUNDO, corner_radius=0)
         footer.grid(row=3, column=0, sticky='ew', padx=20, pady=(0, 8))
         footer.grid_columnconfigure(0, weight=1)
-        self.status = Rotulo(footer, text='Abra uma sessão para começar.',
+        self.status = Rotulo(footer, text=('Crie ou importe sua ficha para começar.'
+                                           if getattr(self, 'jogador', False)
+                                           else 'Abra uma sessão para começar.'),
                                    font=(FONTE, 11), text_color=MUTED, anchor='w')
         self.status.grid(row=0, column=0, sticky='ew')
         self.undo_btn = botao(footer, 'Desfazer', self.desfazer, tertiary=True, width=110)
         self.undo_btn.grid(row=0, column=1)
         self.undo_btn.configure(state='disabled')
-        Dica(self.undo_btn, 'Restaura a última exclusão desta sessão ou biblioteca.')
+        Dica(self.undo_btn, 'Restaura a última exclusão.')
         self._construir_nav_inferior()
 
     def _construir_nav_inferior(self):
@@ -92,7 +109,7 @@ class Apresentacao(Componentes):
         barra.grid_remove()
         self.nav_inferior_itens = {}
         itens = [(titulo, curto, icone, lambda t=titulo: self.mostrar(t))
-                 for titulo, _rotulo, icone, curto in PAGINAS]
+                 for titulo, _rotulo, icone, curto in self._paginas_edicao()]
         itens.append(('Mais', 'Mais', 'dados', None))
         for col, (nome, curto, icone, comando) in enumerate(itens):
             barra.grid_columnconfigure(col, weight=1, uniform='navinf')
@@ -112,11 +129,20 @@ class Apresentacao(Componentes):
             self.nav_inferior_itens[nome] = (item, indicador, icon, rotulo)
 
     def _menu_mais(self, widget):
-        acoes = [('Buscar…  Ctrl+K', self.abrir_busca),
-                 ('+ Nova sessão', self.dialogo_sessao),
-                 ('Salvar  Ctrl+S', self.salvar),
-                 ('Exportar mesa…', self.exportar),
-                 ('Sobre o Escudo do Mestre', lambda: self.mostrar('Sobre'))]
+        if getattr(self, 'jogador', False):
+            acoes = [('Buscar…  Ctrl+K', self.abrir_busca),
+                     ('+ Nova ficha', self.nova_ficha),
+                     ('Salvar  Ctrl+S', self.salvar),
+                     ('Importar ficha…', self.importar_fichas_jogador),
+                     ('Exportar minhas fichas…', self.exportar_pacote_jogador),
+                     ('Sobre o Escudo do Mestre — Jogador',
+                      lambda: self.mostrar('Sobre'))]
+        else:
+            acoes = [('Buscar…  Ctrl+K', self.abrir_busca),
+                     ('+ Nova sessão', self.dialogo_sessao),
+                     ('Salvar  Ctrl+S', self.salvar),
+                     ('Exportar mesa…', self.exportar),
+                     ('Sobre o Escudo do Mestre', lambda: self.mostrar('Sobre'))]
         if str(self.undo_btn.cget('state')) == 'normal':
             acoes.append(('Desfazer exclusão', self.desfazer))
         if self._sidebar_manual and self.modo_layout not in ('estreito', 'toque'):
@@ -143,7 +169,11 @@ class Apresentacao(Componentes):
         self.sidebar_titulo = Rotulo(topo, text='Escudo do Mestre',
                                            font=(FONTE, 11, 'bold'), text_color=TEXTO, anchor='w')
         self.sidebar_titulo.grid(row=0, column=1, sticky='ew')
-        self.sidebar_edicao = Rotulo(topo, text=f'GURPS 4ª ed. · v{VERSAO_APP}',
+        self.sidebar_edicao = Rotulo(
+            topo,
+            text=(f'Edição Jogador · v{VERSAO_JOGADOR}'
+                  if getattr(self, 'jogador', False)
+                  else f'GURPS 4ª ed. · v{VERSAO_APP}'),
                                            font=(FONTE, 10), text_color=MUTED, anchor='w')
         self.sidebar_edicao.grid(row=1, column=1, sticky='ew')
         self.sidebar_toggle = botao(topo, '☰', self.alternar_sidebar, tertiary=True, width=34)
@@ -156,7 +186,7 @@ class Apresentacao(Componentes):
         navbox.grid(row=2, column=0, sticky='ew', padx=8, pady=8)
         navbox.grid_columnconfigure(0, weight=1)
         self.nav, self.nav_frames = {}, {}
-        for row, (titulo, rotulo, icone, _curto) in enumerate(PAGINAS):
+        for row, (titulo, rotulo, icone, _curto) in enumerate(self._paginas_edicao()):
             f = Quadro(navbox, fg_color=LATERAL)
             f.grid(row=row, column=0, sticky='ew', pady=2)
             f.grid_columnconfigure(1, weight=1)
@@ -170,11 +200,17 @@ class Apresentacao(Componentes):
             self.nav[titulo] = b
             self.nav_frames[titulo] = (f, icon)
         self.sidebar_acoes = []
-        for rotulo, compacto, comando, linha in (
-                ('Buscar…  Ctrl+K', '⌕', self.abrir_busca, 3),
-                ('+ Nova sessão', '+', self.dialogo_sessao, 4),
-                ('Salvar  Ctrl+S', '✓', self.salvar, 7),
-                ('Exportar mesa…', '↗', self.exportar, 8)):
+        acoes_laterais = (
+            (('Buscar…  Ctrl+K', '⌕', self.abrir_busca, 3),
+             ('+ Nova ficha', '+', self.nova_ficha, 4),
+             ('Salvar  Ctrl+S', '✓', self.salvar, 7),
+             ('Exportar fichas…', '↗', self.exportar_pacote_jogador, 8))
+            if getattr(self, 'jogador', False) else
+            (('Buscar…  Ctrl+K', '⌕', self.abrir_busca, 3),
+             ('+ Nova sessão', '+', self.dialogo_sessao, 4),
+             ('Salvar  Ctrl+S', '✓', self.salvar, 7),
+             ('Exportar mesa…', '↗', self.exportar, 8)))
+        for rotulo, compacto, comando, linha in acoes_laterais:
             b = botao(side, rotulo, comando, tertiary=True, width=180)
             b.configure(anchor='w', height=34)
             b.grid(row=linha, column=0, sticky='ew', padx=14, pady=2)
@@ -227,6 +263,9 @@ class Apresentacao(Componentes):
         if self.editor and self.editor.winfo_exists():
             self.editor.lift()
             return
+        if pagina not in self.paginas:
+            # Página de outra edição (ex.: escudo/combate no Jogador): não existe.
+            pagina = 'Minhas fichas' if getattr(self, 'jogador', False) else 'Sessões'
         self.pagina = pagina
         for nome, page in self.paginas.items():
             page.grid() if nome == pagina else page.grid_remove()
@@ -250,6 +289,10 @@ class Apresentacao(Componentes):
             rotulo.configure(text_color=OURO if ativo else MUTED, fg_color=fundo,
                              font=(FONTE, 10, 'bold' if ativo else 'normal'))
         self.titulo.configure(text=pagina)
+        if getattr(self, 'jogador', False) and pagina == 'Testes':
+            self._render_testes_jogador()
+        if getattr(self, 'jogador', False) and pagina == 'Minhas fichas':
+            self._render_fichas_jogador()
         self._contexto()
         self.rolador.prioridade()
         self.atualizar_desfazer()
@@ -463,6 +506,154 @@ class Apresentacao(Componentes):
         self.lista_modelos.definir(cards)
         self._modelos_rapidos()
 
+
+    # ------------------------------------------------- edição Jogador
+    def _construir_minhas_fichas(self):
+        barra = self._ferramentas('Minhas fichas')
+        self.busca_ficha, self.busca_ficha_var = self._busca(
+            barra, 0, '⌕  Buscar minha ficha', self._render_fichas_jogador)
+        self.criar_ficha_btn = botao(barra, '+ Criar ficha', self.nova_ficha,
+                                     primary=True)
+        self.criar_ficha_btn.grid(row=0, column=1, padx=4, pady=4)
+        m = self.menu_fichas_btn = botao(barra, '⋯', lambda: menu_acoes(m, [
+            ('Importar ficha…', self.importar_fichas_jogador),
+            ('Exportar minhas fichas…', self.exportar_pacote_jogador)]),
+            tertiary=True, width=38)
+        m.grid(row=0, column=2, padx=2, pady=4)
+        Dica(m, 'Importar ficha/mesa ou exportar suas fichas')
+        self.lista_fichas = GradeCards(self.rolagens['Minhas fichas'].conteudo)
+        self.lista_fichas.pack(fill='x', padx=8, pady=6)
+
+    def _render_fichas_jogador(self):
+        if not hasattr(self, 'lista_fichas'):
+            return
+        busca = self.busca_ficha_var.get().strip().casefold()
+        lista = [f for f in self.fichas if busca in f.nome.casefold()]
+        itens = []
+        for ficha in lista:
+            acoes = [('Editar ficha', lambda i=ficha.id: self.editar_ficha(i)),
+                     ('Testar (3d6)…', lambda i=ficha.id: self.testar_ficha(i)),
+                     ('Ajustar PV/PF…', lambda: self.mostrar('Testes')),
+                     ('Duplicar ficha', lambda i=ficha.id: self.duplicar_ficha(i)),
+                     ('Exportar ficha…', lambda i=ficha.id: self.exportar_ficha(i)),
+                     ('Ficha imprimível (HTML)…',
+                      lambda i=ficha.id: self.exportar_html(i)),
+                     ('Consultar', lambda i=ficha.id: self.consultar(i)),
+                     None, ('Excluir ficha',
+                            lambda i=ficha.id: self.excluir_ficha(i), True)]
+            itens.append((ficha.id, ficha,
+                          f'{ficha.pontos_gastos}/{ficha.pontos_iniciais} pts',
+                          acoes, lambda i=ficha.id: self.editar_ficha(i)))
+        cards = self._cards_lista(self.lista_fichas, '_cards_fichas', itens)
+        self._vazio(self.lista_fichas, '_vazio_fichas', not lista,
+                    'Sua ficha, do seu jeito',
+                    'Crie uma ficha com pontos iniciais ou importe a que o '
+                    'mestre enviou — inclusive de uma mesa completa.',
+                    'Criar ficha', self.nova_ficha)
+        self.lista_fichas.definir(cards)
+
+    def _construir_testes(self):
+        barra = self._ferramentas('Testes')
+        dica = Rotulo(barra,
+                      text='Testes 3d6 das suas fichas e ajuste de PV/PF. '
+                           'O rolador fica na barra 🎲 Testes, logo abaixo.',
+                      font=(FONTE, 12), text_color=MUTED, anchor='w',
+                      justify='left', wraplength=280)
+        dica.grid(row=0, column=0, sticky='ew', padx=6)
+        quebra_dinamica(dica)
+        self.abrir_rolador_btn = botao(
+            barra, '🎲 Abrir rolador 3d6',
+            lambda: self.rolador.definir_expandido(True), primary=True)
+        self.abrir_rolador_btn.grid(row=0, column=1, padx=4, pady=4)
+        conteudo = self.rolagens['Testes'].conteudo
+        conteudo.grid_columnconfigure(0, weight=1)
+        self.lista_testes = Quadro(conteudo, fg_color=FUNDO)
+        self.lista_testes.pack(fill='x', padx=14, pady=6)
+        self.lista_testes.grid_columnconfigure(0, weight=1)
+        Rotulo(conteudo, text='HISTÓRICO DE TESTES', font=(FONTE, 11, 'bold'),
+               text_color=MUTED, anchor='w').pack(fill='x', padx=20,
+                                                   pady=(10, 0))
+        self.historico_testes_label = Rotulo(
+            conteudo, text='', font=(FONTE, 11), text_color=MUTED,
+            anchor='w', justify='left', wraplength=280)
+        self.historico_testes_label.pack(fill='x', padx=20, pady=(2, 12))
+        quebra_dinamica(self.historico_testes_label)
+        self.editores_vitais = {}
+
+    def _render_testes_jogador(self):
+        if not hasattr(self, 'lista_testes'):
+            return
+        self._limpar(self.lista_testes)
+        self.editores_vitais = {}
+        if not self.fichas:
+            vazio = EstadoVazio(self.lista_testes, 'Nenhuma ficha para testar',
+                                'Crie ou importe uma ficha em Minhas fichas.',
+                                'Ir para Minhas fichas',
+                                lambda: self.mostrar('Minhas fichas'))
+            vazio.grid(row=0, column=0, sticky='ew', pady=14)
+        estreito = getattr(self, 'modo_layout', 'largo') in ('estreito', 'toque')
+        for row, ficha in enumerate(self.fichas):
+            card = Quadro(self.lista_testes, fg_color=PAINEL,
+                          border_width=1, border_color=BORDA)
+            card.grid(row=row, column=0, sticky='ew', pady=5)
+            if estreito:
+                for col in range(4):
+                    card.grid_columnconfigure(col, weight=1, uniform='vitais')
+            else:
+                card.grid_columnconfigure(0, weight=1, minsize=240)
+                card.grid_columnconfigure(1, minsize=170)
+                card.grid_columnconfigure(2, minsize=170)
+                card.grid_columnconfigure(3, minsize=120)
+            nome = Rotulo(card, text=ficha.nome, font=(FONTE, 15, 'bold'),
+                          text_color=TEXTO, anchor='w')
+            nome.grid(row=0, column=0, columnspan=4 if estreito else 1,
+                      sticky='ew', padx=16, pady=(12, 0))
+            detalhe = Rotulo(
+                card,
+                text=f'ST {ficha.ST}   DX {ficha.DX}   IQ {ficha.IQ}   '
+                     f'HT {ficha.HT}\nEsquiva {ficha.esquiva_efetiva}   '
+                     f'Deslocamento {ficha.deslocamento_efetivo}',
+                font=(FONTE, 12), text_color=MUTED, anchor='w')
+            detalhe.grid(row=1, column=0, columnspan=4 if estreito else 1,
+                         sticky='ew', padx=16, pady=(0, 10 if not estreito else 4))
+            editores = {}
+            for col, (campo, titulo, cor, maximo) in enumerate((
+                    ('pv_atual', 'PV', VERMELHO, ficha.pv),
+                    ('pf_atual', 'PF', '#92B5D6', ficha.pf))):
+                editor = EditorNumero(
+                    card, f'{titulo} / {maximo}',
+                    lambda v, i=ficha.id, c=campo: self.vital(i, c, v),
+                    compacto=True)
+                editor.grid(row=2 if estreito else 0,
+                            column=col * 2 if estreito else col + 1,
+                            columnspan=2 if estreito else 1,
+                            rowspan=1 if estreito else 2,
+                            sticky='ew', padx=8, pady=(2, 4))
+                editor.definir(getattr(ficha, campo), True)
+                barra = BarraProgresso(card, height=4, progress_color=cor,
+                                       fg_color=BORDA)
+                barra.configure(width=120)  # canvas nativo pede ~378px
+                barra.grid(row=3 if estreito else 2,
+                           column=col * 2 if estreito else col + 1,
+                           columnspan=2 if estreito else 1,
+                           sticky='ew', padx=8, pady=(0, 10))
+                barra.set(max(0, min(1, getattr(ficha, campo) / maximo))
+                          if maximo else 0)
+                editores[campo] = editor
+            self.editores_vitais[ficha.id] = editores
+            testar = botao(card, 'Testar 3d6',
+                           lambda i=ficha.id: self.testar_ficha(i),
+                           primary=True, width=110)
+            testar.grid(row=4 if estreito else 0, column=0 if estreito else 3,
+                        columnspan=4 if estreito else 1,
+                        rowspan=1 if estreito else 2,
+                        sticky='ew' if estreito else '', padx=8,
+                        pady=(2, 12) if estreito else 12)
+        historico = getattr(self, 'historico_testes', [])
+        self.historico_testes_label.configure(
+            text='\n'.join('• ' + r for r in historico[:20])
+            if historico else 'Os últimos testes aparecerão aqui.')
+
     # ------------------------------------------- bibliotecas de campanha
     def _construir_sobre(self):
         conteudo = self.rolagens['Sobre'].conteudo
@@ -475,12 +666,49 @@ class Apresentacao(Componentes):
         if self._logo_sobre is not None:
             tk.Label(cartao, image=self._logo_sobre, bg=PAINEL, bd=0,
                      highlightthickness=0).grid(row=0, column=0, pady=(22, 6))
-        Rotulo(cartao, text='Escudo do Mestre', font=(FONTE, 24, 'bold'),
+        jogador = getattr(self, 'jogador', False)
+        Rotulo(cartao,
+               text='Escudo do Mestre — Jogador' if jogador else 'Escudo do Mestre',
+               font=(FONTE, 24, 'bold'),
                text_color=TEXTO, anchor='center').grid(row=1, column=0, pady=2)
-        Rotulo(cartao, text=f'Versão {VERSAO_APP} · GURPS 4ª edição',
+        Rotulo(cartao,
+               text=(f'Edição Jogador · versão {VERSAO_JOGADOR} · GURPS 4ª edição'
+                     if jogador else f'Versão {VERSAO_APP} · GURPS 4ª edição'),
                font=(FONTE, 13), text_color=OURO,
                anchor='center').grid(row=2, column=0, pady=(0, 16))
-        secoes = (
+        secoes = ((
+            ('O que é',
+             'Edição do jogador do Escudo do Mestre, para GURPS: suas fichas '
+             'completas, bibliotecas modulares com catálogo, testes 3d6 e '
+             'ajuste de PV/PF — sem mesas, cena, combate ou inimigos do '
+             'mestre. A ficha exportada aqui abre na versão completa do '
+             'mestre, e a dele abre aqui (inclusive extraindo suas fichas '
+             'de uma mesa completa).'),
+            ('Principais recursos',
+             '• Fichas com pontos iniciais fixos, retrato, atributos, '
+             'perícias, traços, inventário e carga, armas e armaduras, '
+             'RD geral, ataques básicos sem arma e orçamento.\n'
+             '• Bibliotecas modulares (itens, perícias, vantagens, '
+             'desvantagens, armas, armaduras e pacotes prontos) com '
+             'catálogo direto no editor.\n'
+             '• Rolador 3d6 dos seus testes, com histórico, e ajuste de '
+             'PV/PF na página Testes.\n'
+             '• Importar e exportar fichas em JSON e ficha imprimível.\n'
+             '• Interface responsiva, do monitor ao formato de celular, '
+             'com navegação inferior no modo recolhido.'),
+            ('Seus dados',
+             'Tudo fica guardado localmente, na pasta própria desta edição '
+             '(dados-jogador ao lado do programa; no Windows instalado, '
+             '%APPDATA%\\Escudo do Mestre — Jogador\\dados-jogador), '
+             'separada dos dados da versão completa. Nada é enviado para '
+             'a internet e o aplicativo funciona sem conexão.'),
+            ('Créditos e licença',
+             'Escudo do Mestre — Jogador, projeto de Apenas Erik. '
+             'Logo: dados poliédricos em anel, arte do autor. '
+             'Licença Apache-2.0 (arquivo LICENSE). '
+             'GURPS é marca da Steve Jackson Games; este é um projeto de '
+             'fã, sem afiliação, e não reproduz texto dos livros.'),
+        ) if jogador else (
             ('O que é',
              'Gerenciador de mesa de RPG para GURPS: sessões independentes '
              'por campanha, fichas completas, cena e combate, testes 3d6 e '
@@ -509,7 +737,7 @@ class Apresentacao(Componentes):
              'Logo: dados poliédricos em anel, arte do autor. '
              'GURPS é marca da Steve Jackson Games; este é um projeto de '
              'fã, sem afiliação, e não reproduz texto dos livros.'),
-        )
+        ))
         linha = 1
         for titulo, texto in secoes:
             bloco = Quadro(conteudo, fg_color=FUNDO, corner_radius=0)
@@ -538,9 +766,13 @@ class Apresentacao(Componentes):
         Dica(m, 'Importar um pacote de biblioteca (.json)')
         conteudo = self.rolagens['Bibliotecas'].conteudo
         nota = Rotulo(conteudo,
-                      text='Pacotes modulares de campanha: itens, perícias, vantagens, '
-                           'desvantagens e pacotes prontos. Ative por mesa e use o '
-                           'catálogo ao editar uma ficha.',
+                      text=('Pacotes modulares de campanha: itens, perícias, vantagens, '
+                            'desvantagens e pacotes prontos. Ative para usar o '
+                            'catálogo ao editar suas fichas.'
+                            if getattr(self, 'jogador', False) else
+                            'Pacotes modulares de campanha: itens, perícias, vantagens, '
+                            'desvantagens e pacotes prontos. Ative por mesa e use o '
+                            'catálogo ao editar uma ficha.'),
                       font=(FONTE, 12), text_color=MUTED, anchor='w',
                       justify='left', wraplength=280)
         nota.pack(fill='x', padx=20, pady=(8, 2))
@@ -593,7 +825,9 @@ class Apresentacao(Componentes):
                           columnspan=2 if estreito else 1,
                           rowspan=1 if estreito else 2,
                           sticky='ew' if estreito else '', padx=8, pady=12)
-            Dica(alternar, 'Ativa nesta mesa' if self.sessao else
+            Dica(alternar, 'Ativa para suas fichas'
+                 if getattr(self, 'jogador', False) else
+                 'Ativa nesta mesa' if self.sessao else
                  'Padrão para mesas novas (nenhuma mesa aberta)')
             entradas = botao(card, 'Entradas…',
                              lambda b=biblioteca: self.gerenciar_entradas(b),
@@ -701,7 +935,7 @@ class Apresentacao(Componentes):
 
     def _dispor_cartoes(self):
         if not hasattr(self, 'cards_area'):
-            return
+            return  # edição Jogador não tem cena/cartões de sessão
         largura = largura_logica(self.cards_area)
         cols = colunas_cartoes(largura)
         e = self.sessao.escudo if self.sessao else None
@@ -736,49 +970,60 @@ class Apresentacao(Componentes):
         self.titulo.configure(font=(FONTE, 17 if estreito else 22, 'bold'))
         self.subtitulo.configure(wraplength=max(220, int(largura - (40 if estreito else 280))))
         for entrada in (getattr(self, 'busca_sessao', None), getattr(self, 'busca_modelo', None),
-                        getattr(self, 'busca_biblioteca', None)):
+                        getattr(self, 'busca_biblioteca', None),
+                        getattr(self, 'busca_ficha', None)):
             if entrada is not None:
                 entrada.configure(width=150 if toque else (190 if estreito else 280),
                                   height=44 if toque else 36)
-        rotulos = ((self.criar_sessao_btn, '+ Sessão' if estreito else '+ Criar sessão'),
-                   (self.criar_ficha_btn, '+ Ficha' if estreito else '+ Criar ficha'),
-                   (self.criar_modelo_btn, '+ Modelo' if estreito else '+ Criar ficha modelo'),
-                   (self.criar_biblioteca_btn, '+ Biblioteca' if estreito else '+ Nova biblioteca'),
-                   (self.modo_botao, 'Combate' if estreito else None),
-                   (self.proximo_turno_btn, 'Turno →' if estreito else 'Próximo turno →'))
+        rotulos = ((getattr(self, 'criar_sessao_btn', None), '+ Sessão' if estreito else '+ Criar sessão'),
+                   (getattr(self, 'criar_ficha_btn', None), '+ Ficha' if estreito else '+ Criar ficha'),
+                   (getattr(self, 'criar_modelo_btn', None), '+ Modelo' if estreito else '+ Criar ficha modelo'),
+                   (getattr(self, 'criar_biblioteca_btn', None), '+ Biblioteca' if estreito else '+ Nova biblioteca'),
+                   (getattr(self, 'modo_botao', None), 'Combate' if estreito else None),
+                   (getattr(self, 'proximo_turno_btn', None), 'Turno →' if estreito else 'Próximo turno →'),
+                   (getattr(self, 'abrir_rolador_btn', None), '🎲 Rolador' if estreito else '🎲 Abrir rolador 3d6'))
         for botao_ref, texto in rotulos:
-            if texto:
+            if texto and botao_ref is not None:
                 botao_ref.configure(text=texto)
-        if not estreito:
-            self._atualizar_hub()  # restaura o rótulo completo do botão de combate
-        self.elenco_dica.configure(
-            text='Toque numa ficha para editar.' if estreito
-            else 'Elenco da sessão — clique numa ficha para editar.')
-        # Barra do hub: em estreito/toque os botões descem para a segunda linha.
-        barra = self.hub_info.master
-        combate = bool(self.sessao and self.sessao.escudo.modo_combate)
-        if estreito:
-            self.hub_info.grid(row=0, column=0, columnspan=4, sticky='ew', padx=6)
-            for col in range(4):
-                barra.grid_columnconfigure(col, weight=1, uniform='hub')
-            self.acoes_combate.grid(row=1, column=0, columnspan=2, sticky='ew', padx=4, pady=2)
-            self.adicionar_btn.grid(row=1, column=2, sticky='ew', padx=4, pady=2)
-            self.modo_botao.grid(row=1, column=3, sticky='ew', padx=4, pady=2)
+        if getattr(self, 'jogador', False):
+            if mudou:
+                self._render_testes_jogador()
         else:
-            self.hub_info.grid(row=0, column=0, columnspan=1, sticky='ew', padx=6)
-            barra.grid_columnconfigure(0, weight=1, uniform='')
-            for col in (1, 2, 3):
-                barra.grid_columnconfigure(col, weight=0, uniform='')
-            self.acoes_combate.grid(row=0, column=1, columnspan=1, padx=4, pady=0)
-            self.adicionar_btn.grid(row=0, column=2, padx=4, pady=4)
-            self.modo_botao.grid(row=0, column=3, padx=4, pady=4)
-        if not combate:
-            self.acoes_combate.grid_remove()
+            if not estreito:
+                self._atualizar_hub()  # restaura o rótulo completo do botão de combate
+            self.elenco_dica.configure(
+                text='Toque numa ficha para editar.' if estreito
+                else 'Elenco da sessão — clique numa ficha para editar.')
+        # Barra do hub: em estreito/toque os botões descem para a segunda linha.
+        if getattr(self, 'jogador', False):
+            barra = None
+        else:
+            barra = self.hub_info.master
+        if barra is not None:
+            combate = bool(self.sessao and self.sessao.escudo.modo_combate)
+            if estreito:
+                self.hub_info.grid(row=0, column=0, columnspan=4, sticky='ew', padx=6)
+                for col in range(4):
+                    barra.grid_columnconfigure(col, weight=1, uniform='hub')
+                self.acoes_combate.grid(row=1, column=0, columnspan=2, sticky='ew', padx=4, pady=2)
+                self.adicionar_btn.grid(row=1, column=2, sticky='ew', padx=4, pady=2)
+                self.modo_botao.grid(row=1, column=3, sticky='ew', padx=4, pady=2)
+            else:
+                self.hub_info.grid(row=0, column=0, columnspan=1, sticky='ew', padx=6)
+                barra.grid_columnconfigure(0, weight=1, uniform='')
+                for col in (1, 2, 3):
+                    barra.grid_columnconfigure(col, weight=0, uniform='')
+                self.acoes_combate.grid(row=0, column=1, columnspan=1, padx=4, pady=0)
+                self.adicionar_btn.grid(row=0, column=2, padx=4, pady=4)
+                self.modo_botao.grid(row=0, column=3, padx=4, pady=4)
+            if not combate:
+                self.acoes_combate.grid_remove()
         # Alvos de toque maiores; nenhuma ação depende só de hover (⋯ sempre visível).
         altura = 44 if toque else 34
         for nome in ('criar_sessao_btn', 'criar_ficha_btn', 'criar_modelo_btn',
                      'criar_biblioteca_btn', 'menu_bibliotecas_btn',
                      'menu_sessoes_btn', 'menu_elenco_btn', 'menu_biblioteca_btn',
+                     'menu_fichas_btn', 'abrir_rolador_btn',
                      'adicionar_btn', 'modo_botao', 'proximo_turno_btn', 'menu_combate_btn'):
             w = getattr(self, nome, None)
             if w is not None:
@@ -791,7 +1036,8 @@ class Apresentacao(Componentes):
         if self.editor and self.editor.winfo_exists():
             self.editor.adaptar(modo)
         self._dispor_cartoes()
-        for grade in (getattr(self, 'lista_elenco', None), getattr(self, 'lista_modelos', None)):
+        for grade in (getattr(self, 'lista_elenco', None), getattr(self, 'lista_modelos', None),
+                      getattr(self, 'lista_fichas', None)):
             if grade is not None:
                 grade._colunas = None
                 grade.dispor()
@@ -812,7 +1058,9 @@ class Apresentacao(Componentes):
         janela.configure(fg_color=FUNDO)
         janela.grid_columnconfigure(0, weight=1)
         janela.grid_rowconfigure(2, weight=1)
-        Rotulo(janela, text='Encontre uma ficha, sessão ou ficha modelo',
+        Rotulo(janela, text=('Encontre uma das suas fichas ou uma biblioteca'
+                             if getattr(self, 'jogador', False) else
+                             'Encontre uma ficha, sessão ou ficha modelo'),
                      font=(FONTE, 16, 'bold'), text_color=TEXTO, anchor='w').grid(
                          row=0, column=0, sticky='ew', padx=16, pady=(14, 4))
         query = tk.StringVar()
@@ -828,15 +1076,21 @@ class Apresentacao(Componentes):
                      font=(FONTE, 11), text_color=MUTED, anchor='w').grid(
                          row=3, column=0, sticky='ew', padx=16, pady=(2, 12))
         itens = []
-        if self.sessao:
-            itens += [(f'Ficha · {r.ficha.nome}', lambda i=r.id: self.editar_ficha(i))
-                      for r in self.sessao.escudo.personagens]
-        itens += [(f'Ficha modelo · {m.ficha.nome}', lambda i=m.id: self.editar_modelo(i))
-                  for m in self.biblioteca.modelos]
-        itens += [(f"Sessão · {s['nome']} / {s['campanha']}",
-                   lambda i=s['id']: self.abrir_sessao(i)) for s in self.catalogo]
-        itens += [(f'Biblioteca · {b.nome}', lambda: self.mostrar('Bibliotecas'))
-                  for b in getattr(self, 'bibliotecas', [])]
+        if getattr(self, 'jogador', False):
+            itens += [(f'Ficha · {f.nome}', lambda i=f.id: self.editar_ficha(i))
+                      for f in self.fichas]
+            itens += [(f'Biblioteca · {b.nome}', lambda: self.mostrar('Bibliotecas'))
+                      for b in getattr(self, 'bibliotecas', [])]
+        if not getattr(self, 'jogador', False):
+            if self.sessao:
+                itens += [(f'Ficha · {r.ficha.nome}', lambda i=r.id: self.editar_ficha(i))
+                          for r in self.sessao.escudo.personagens]
+            itens += [(f'Ficha modelo · {m.ficha.nome}', lambda i=m.id: self.editar_modelo(i))
+                      for m in self.biblioteca.modelos]
+            itens += [(f"Sessão · {s['nome']} / {s['campanha']}",
+                       lambda i=s['id']: self.abrir_sessao(i)) for s in self.catalogo]
+            itens += [(f'Biblioteca · {b.nome}', lambda: self.mostrar('Bibliotecas'))
+                      for b in getattr(self, 'bibliotecas', [])]
         resultados = []
 
         def atualizar(*_):

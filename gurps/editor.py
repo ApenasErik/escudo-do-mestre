@@ -37,11 +37,12 @@ class _Abas:
 
 
 class EditorFicha(Quadro, Componentes, LayoutFicha):
-    def __init__(self, master, ficha, ao_salvar, *, modelo=False):
+    def __init__(self, master, ficha, ao_salvar, *, modelo=False, jogador=False):
         super().__init__(master.container, fg_color=FUNDO, corner_radius=0)
         self.controlador = master
         self.acoes_desfazer = PilhaDesfazer()
         self.personagem, self.ao_salvar, self.modelo = copiar_ficha(ficha), ao_salvar, modelo
+        self.jogador = jogador
         self.sujo, self._sincronizando = False, True
         self.editores, self.linhas_pericia = {}, {}
         self.nova_pericia_descricao, self.novo_traco_descricao = "", ""
@@ -76,6 +77,11 @@ class EditorFicha(Quadro, Componentes, LayoutFicha):
             self.personagem.tipo = "NPC"
             self.tipo_menu.set("NPC")
             self.tipo_menu.configure(state="disabled")
+        if jogador:
+            # Edição Jogador: só fichas próprias, sem NPC.
+            self.personagem.tipo = "Personagem"
+            self.tipo_menu.configure(values=["Personagem"], state="disabled")
+            self.tipo_menu.set("Personagem")
         for campo, e in self.editores.items():
             e.definir(getattr(self.personagem, campo), True)
         self._sincronizando = False
@@ -531,7 +537,7 @@ class EditorFicha(Quadro, Componentes, LayoutFicha):
             self.nome_entry.focus_set()
             self.controlador.titulo.configure(text='Editar ficha')
             self.controlador.subtitulo.configure(
-                text='Rascunho — nada muda na sessão até aplicar a ficha.')
+                text='Rascunho — nada muda até aplicar a ficha.')
             self.controlador.rolador.grid_remove()
             self.controlador.footer.grid_remove()
             self.controlador.rolador.prioridade()

@@ -11,3 +11,8 @@ instalador/*.exe
 *.keystore
 capturas*/
 *-backup-*/
+
+chaves-privadas/
+dados-jogador/
+*.zip
+instalador-jogador/

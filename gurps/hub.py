@@ -107,6 +107,7 @@ class RoladorSessao(Quadro, Componentes):
     def __init__(self,master,controlador):
         super().__init__(master,fg_color=PAINEL,border_width=1,border_color=BORDA)
         self.controlador,self.escudo,self.sessao_id=controlador,None,None
+        self.fichas_jogador,self.historico_jogador={},[]  # edição Jogador
         self.mapa_pessoas,self.mapa_alvos={},{}
         self._animacao=None
         self.expandido=False
@@ -226,17 +227,43 @@ class RoladorSessao(Quadro, Componentes):
         self.botao_rolar.configure(state='normal' if self.mapa_pessoas else 'disabled')
         self.prioridade();self._resumir()
 
+    def atualizar_jogador(self,fichas,historico):
+        """Edição Jogador: testes das fichas próprias, sem cena/sessão."""
+        self.escudo,self.sessao_id=None,None
+        self.fichas_jogador={f.id:f for f in fichas}
+        self.historico_jogador=historico
+        anterior=self.mapa_pessoas.get(self.pessoa.get())
+        novo={f'{n+1}. {f.nome}':f.id for n,f in enumerate(fichas)}
+        if novo!=self.mapa_pessoas:
+            self.mapa_pessoas=novo
+            valores=list(novo) or ['—']
+            self.pessoa.configure(values=valores)
+            self.pessoa.set(next((k for k,v in novo.items() if v==anterior),valores[0]))
+            self.alvos()
+        if self.mapa_pessoas and self.resultado.cget('text') in ('Cena vazia','Sem fichas'):
+            self.resultado.configure(text='Pronto para testar')
+        if not self.mapa_pessoas:
+            self.resultado.configure(text='Sem fichas')
+        registros=historico or []
+        self.historico.configure(text='  •  '.join(r[:72]+('…' if len(r)>72 else '') for r in registros[:2])[:149] or 'Os últimos testes aparecerão aqui.')
+        self.botao_rolar.configure(state='normal' if self.mapa_pessoas else 'disabled')
+        self.prioridade();self._resumir()
+
     def prioridade(self):
         editor=getattr(self.controlador,'editor',None)
         editando=bool(editor and editor.winfo_exists())
         self.botao_rolar.configure(state='normal' if self.mapa_pessoas and not editando else 'disabled')
-        primario=bool(not editando and self.mapa_pessoas and self.controlador.pagina=='Escudo da Sessão'
-                      and not (getattr(self.controlador,'ataque',None) and self.controlador.ataque.aberto and self.escudo.modo_combate))
+        primario=bool(not editando and self.mapa_pessoas and self.controlador.pagina in ('Escudo da Sessão','Testes','Minhas fichas')
+                      and not (getattr(self.controlador,'ataque',None) and self.controlador.ataque.aberto and self.escudo and self.escudo.modo_combate))
         estilo_botao(self.botao_rolar,primary=primario)
 
     def personagem(self):
         ident=self.mapa_pessoas.get(self.pessoa.get())
-        return self.escudo.obter(ident).ficha if ident and self.escudo else None
+        if not ident:
+            return None
+        if self.escudo:
+            return self.escudo.obter(ident).ficha
+        return self.fichas_jogador.get(ident)
 
     def alvos(self):
         p,anterior=self.personagem(),self.alvo.get()
@@ -247,7 +274,7 @@ class RoladorSessao(Quadro, Componentes):
 
     def parametros(self):
         p=self.personagem()
-        if p is None:raise ValueError('Adicione um personagem à cena e selecione-o.')
+        if p is None:raise ValueError('Crie ou importe uma ficha e selecione-a.' if getattr(self.controlador,'jogador',False) else 'Adicione um personagem à cena e selecione-o.')
         tipo,chave=self.mapa_alvos[self.alvo.get()]
         nh=p.atributo(chave) if tipo=='atributo' else next(s for s in p.pericias if s.id==chave).nh(p)
         return p,nh,inteiro(self.mod_var.get(),'Modificador')
@@ -288,12 +315,20 @@ class RoladorSessao(Quadro, Componentes):
         self.resultado.configure(text=r.classificacao,text_color=OURO if sucesso else VERMELHO)
         automatico=(sucesso and r.margem<0) or (not sucesso and r.margem>=0)
         self.margem.configure(text=f'Nível {r.nh_efetivo} · '+(f'Resultado automático (Δ {r.margem:+})' if automatico else f'Margem de {"sucesso" if sucesso else "fracasso"}: {abs(r.margem)}'))
-        self.escudo.registrar_rolagem(f'{datetime.now():%d/%m %H:%M:%S} · {p.nome} · {self.alvo.get()} · {list(r.dados)} = {r.total} / NH {r.nh_efetivo} · {r.classificacao} · Δ {r.margem:+}')
-        self.controlador.marcar();self.atualizar(self.controlador.sessao)
+        registro=f'{datetime.now():%d/%m %H:%M:%S} · {p.nome} · {self.alvo.get()} · {list(r.dados)} = {r.total} / NH {r.nh_efetivo} · {r.classificacao} · Δ {r.margem:+}'
+        if getattr(self.controlador,'jogador',False):
+            self.controlador.registrar_teste_jogador(registro)
+            self.controlador.marcar()
+            self.atualizar_jogador(self.controlador.fichas,self.controlador.historico_testes)
+        else:
+            self.escudo.registrar_rolagem(registro)
+            self.controlador.marcar();self.atualizar(self.controlador.sessao)
         self.animar(r.dados);self._resumir()
 
     def abrir_historico(self):
         from .dialogos import DialogoDescricao
+        if getattr(self.controlador,'jogador',False):
+            return DialogoDescricao(self,'Histórico de testes','\n\n'.join(self.historico_jogador) if self.historico_jogador else 'Nenhum teste ainda.')
         return DialogoDescricao(self,'Histórico de testes','\n\n'.join(self.escudo.historico) if self.escudo else 'Nenhum teste nesta sessão.')
 
     def destroy(self):

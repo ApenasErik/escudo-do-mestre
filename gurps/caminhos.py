@@ -43,3 +43,20 @@ def pasta_dados_padrao() -> Path:
             return destino
         return Path(sys.executable).resolve().parent / "dados"
     return Path(__file__).resolve().parents[1] / "dados"
+
+
+def pasta_dados_jogador_padrao() -> Path:
+    """Dados da edição Jogador, sempre separados dos da versão completa.
+
+    Executável instalado: ``%APPDATA%\\Escudo do Mestre — Jogador\\
+    dados-jogador`` (pasta própria, ao lado — nunca dentro — da pasta da
+    versão completa). Sem %APPDATA%, ``dados-jogador`` ao lado do
+    executável. Código-fonte: ``dados-jogador`` na raiz do projeto.
+    Não migra nem lê a pasta ``dados`` das mesas do mestre.
+    """
+    if getattr(sys, "frozen", False):
+        appdata = os.environ.get("APPDATA")
+        if appdata:
+            return Path(appdata) / "Escudo do Mestre — Jogador" / "dados-jogador"
+        return Path(sys.executable).resolve().parent / "dados-jogador"
+    return Path(__file__).resolve().parents[1] / "dados-jogador"

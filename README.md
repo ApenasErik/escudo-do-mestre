@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <strong>Versão 3.2.0</strong> · Windows e Android · Feito por <strong>Apenas Erik</strong>
+  <strong>Completo 3.2.0 · Jogador 1.0.0</strong> · Windows e Android · Feito por <strong>Apenas Erik</strong>
 </p>
 
 ---
@@ -24,6 +24,16 @@ viajam entre computador e celular por arquivo JSON.
 
 Projeto de fã, sem afiliação com a editora do sistema e sem texto dos livros:
 as descrições são próprias e curtas.
+
+## Duas edições
+
+- **Escudo do Mestre (completo)** — para quem mestra: mesas, cena, combate,
+  biblioteca de inimigos e tudo o que está nos recursos abaixo.
+- **Escudo do Mestre — Jogador** — versão simplificada para players, focada
+  só em criação e gestão da própria ficha: Minhas fichas, Bibliotecas,
+  Testes e Sobre, sem mesas, cena ou combate do mestre. Instala ao lado da
+  completa, com dados próprios, e a ficha exportada de uma edição abre na
+  outra.
 
 ## Recursos
 
@@ -63,12 +73,18 @@ e na área de trabalho e registra desinstalador. Os dados ficam em
 > pode mostrar “O Windows protegeu o seu PC”. Para abrir mesmo assim, clique
 > em **Mais informações → Executar assim mesmo**.
 
+### Edição Jogador (Windows e Android)
+
+Instalador e APK da edição Jogador ficam na release
+**[jogador-v1.0.0](https://github.com/ApenasErik/escudo-do-mestre/releases/tag/jogador-v1.0.0)**,
+com os hashes SHA-256 para conferência.
+
 ### Android
 
-A versão Android completa, com paridade com o computador, está em validação
-em aparelho e ainda não foi publicada na release. Quando sair, o APK aparece
-na mesma página de releases. Como não vem da Play Store, o Android vai pedir
-para permitir “instalar apps desconhecidos” para o app que abrir o arquivo.
+A versão Android completa, com paridade com o computador, está na release
+**[v3.2.0](https://github.com/ApenasErik/escudo-do-mestre/releases/tag/v3.2.0)**.
+Como não vem da Play Store, o Android vai pedir para permitir “instalar apps
+desconhecidos” para o app que abrir o arquivo.
 
 ## Como usar
 
