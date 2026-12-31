@@ -130,3 +130,10 @@ Escudo do Mestre é um projeto de **Apenas Erik**.
 
 GURPS é marca de seus respectivos detentores. Este é um projeto de fã, sem
 afiliação, endosso ou texto dos livros.
+
+
+## Licença
+
+Copyright 2026 Apenas Erik
+
+Este projeto é licenciado sob a [Apache License 2.0](LICENSE). Você pode usar, copiar, modificar e distribuir o programa, inclusive comercialmente, mantendo os avisos de copyright e de licença e documentando as alterações feitas.
